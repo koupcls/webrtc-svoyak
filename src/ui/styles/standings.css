@@ -1,0 +1,26 @@
+.standings { position: relative; list-style: none; margin: 0 auto; padding: 0; width: min(100%, 760px); display: flex; flex-direction: column; gap: 10px; }
+.standings li { position: relative; isolation: isolate; overflow: hidden; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: 16px; background: var(--paper); box-shadow: 0 5px 0 rgb(14 11 32 / 45%); }
+.standings.race li { animation: slide-in 500ms var(--spring) backwards; animation-delay: calc(min(var(--i), 10) * 90ms); }
+.standings.race li::before { content: ''; position: absolute; inset: 0 auto 0 0; z-index: -1; width: calc(var(--share) * 100%); background: var(--butter-wash); }
+.place { min-width: 2ch; font-family: var(--display); }
+.who { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.score { min-width: 3ch; text-align: right; font: 400 1.25rem var(--display); font-variant-numeric: tabular-nums; }
+.gain { padding: 1px 10px; border-radius: 99px; background: var(--leaf); color: #fff; font-weight: 800; animation: stamp 500ms var(--spring) 1s backwards; }
+.gain.minus { background: var(--brick); }
+.race-move { transition: transform 900ms var(--spring); }
+
+.finale { display: flex; flex-direction: column; gap: 24px; }
+.podium { list-style: none; margin: 0; padding: 0; display: flex; justify-content: center; align-items: flex-end; gap: clamp(8px, 2vw, 20px); }
+.step { display: flex; flex-direction: column; align-items: center; gap: 8px; width: min(30%, 220px); min-width: 0; animation: rise 700ms var(--spring) backwards; }
+.step > b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.step .block { width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; border-radius: 16px 16px 4px 4px; color: var(--ink); }
+.step .block strong { font: 400 clamp(1.3rem, 4vw, 2.4rem) var(--display); }
+.place-1 { animation-delay: 1.8s; }
+.place-2 { animation-delay: 1s; }
+.place-3 { animation-delay: 0.2s; }
+.place-1 .block { height: 190px; background: var(--sun); }
+.place-2 .block { height: 140px; background: #cfd6e6; }
+.place-3 .block { height: 105px; background: #e0a47a; }
+.crown { color: var(--sun); animation: float 1.4s ease-in-out infinite alternate; }
+.confetti { position: fixed; inset: 0; overflow: hidden; pointer-events: none; z-index: 4; }
+.confetti i { position: absolute; top: -20px; left: var(--x); width: 10px; height: 16px; border-radius: 2px; background: var(--color); animation: fall var(--time) linear var(--delay) 3 both; }

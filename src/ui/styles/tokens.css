@@ -1,21 +1,34 @@
-@import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;700&family=Unbounded:wght@600&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Nunito:wght@500;700;800&display=swap');
 
 :root {
-  --table: #dce2e6;
-  --paper: #ffffff;
-  --ink: #1d2733;
-  --muted: #5d6a78;
-  --line: #c3ccd4;
-  --blue: #33628c;
-  --blue-edge: #234664;
-  --green: #417a5b;
-  --green-edge: #2c5740;
-  --red: #a44d43;
-  --red-edge: #77352e;
-  --yellow: #e3b04b;
-  --key: #f7f9fa;
-  --key-edge: #aab5bf;
-  --radius: 14px;
-  --body: 'Golos Text', system-ui, sans-serif;
-  --display: 'Unbounded', 'Golos Text', system-ui, sans-serif;
+  --table: #2b2548;
+  --table-light: #3a3360;
+  --paper: #f7f6fb;
+  --paper-deep: #ebe9f5;
+  --ink: #1c1833;
+  --ink-soft: #625d80;
+  --line: #d6d2e8;
+  --edge: #a9a3c7;
+  --sun: #f2b538;
+  --sun-edge: #a9730f;
+  --leaf: #3f9e74;
+  --leaf-edge: #276a4d;
+  --leaf-wash: #e0f3ea;
+  --brick: #cc5448;
+  --brick-edge: #8c322a;
+  --brick-wash: #f8e3e0;
+  --sky: #69a9cc;
+  --butter-wash: #fdf0c8;
+  --muted: #bdb7dc;
+  --radius: 18px;
+  --body: 'Nunito', system-ui, sans-serif;
+  --display: 'Dela Gothic One', 'Nunito', system-ui, sans-serif;
+  --spring: cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+/* Light surfaces switch text back to dark. */
+.card, .side, .dialog, .player-topbar, .player-scoreboard, .categories-board, .writer-card, .wait-card,
+.standings li, .merge-bar, .confirm-finish-box, .member-popover, .submitted-pill, .chip, .stage-card, .next-stage-card {
+  color: var(--ink);
+  --muted: var(--ink-soft);
 }

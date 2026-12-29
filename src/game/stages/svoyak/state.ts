@@ -1,4 +1,4 @@
-import type { TeamId } from '../../domain/types'
+import type { ParticipantId, TeamId } from '../../domain/types'
 
 export interface Buzz {
   teamId: TeamId
@@ -8,6 +8,8 @@ export interface Buzz {
 export interface SvoyakState {
   phase: 'board' | 'question' | 'buzzing' | 'answering' | 'reveal' | 'done'
   currentId: string | null
+  /** Player the admin allowed to pick the next question. */
+  chooserId: ParticipantId | null
   playedIds: string[]
   lockedTeamIds: TeamId[]
   answeringTeamId: TeamId | null
@@ -23,6 +25,7 @@ export interface SvoyakState {
 
 export type SvoyakCommand =
   | { type: 'select'; questionId: string }
+  | { type: 'setChooser'; participantId: ParticipantId | null }
   | { type: 'openBuzzer' }
   | { type: 'buzz'; questionId: string; reactionMs: number }
   | { type: 'assign'; teamId: TeamId }

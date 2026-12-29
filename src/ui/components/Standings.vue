@@ -1,125 +1,61 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue'
-import type { Standing } from '@/game/domain/scoring'
+import { Crown } from '@lucide/vue'
+import { computed, onMounted, ref } from 'vue'
+import type { Award, Standing } from '@/game/domain/scoring'
+import { useProgress } from '../composables/countUp'
+import { play } from '../composables/sound'
 import Avatar from './Avatar.vue'
+import Confetti from './Confetti.vue'
 
 const props = withDefaults(
-  defineProps<{
-    rows: Standing[]
-    variant?: 'podium' | 'compact'
-    neutral?: boolean
-  }>(),
-  {
-    variant: 'podium',
-    neutral: false,
-  }
+  defineProps<{ rows: Standing[]; awards?: Award[] | null; variant?: 'race' | 'finale' | 'compact' }>(),
+  { variant: 'race', awards: null },
 )
 
-// Считаем, что игра началась (не стартовые нули), если хотя бы у одного игрока счёт != 0
-const hasActiveScores = computed(
-  () => !props.neutral && props.rows.some((r) => r.score !== 0)
-)
-
-const phase = ref<'podium' | 'chart'>('podium')
-let phaseTimer: number | undefined
+const progress = useProgress(props.variant === 'compact' ? 0 : 1200, props.variant === 'compact' ? 1 : 1400)
+/** Rows start in the old order and overtake each other once points are counted. */
+const reordered = ref(props.variant !== 'race')
+const award = (id: string) => props.awards?.find((a) => a.participantId === id)?.points ?? 0
 
 onMounted(() => {
-  // В компактном режиме или на старте (когда у всех 0) пьедестал не нужен
-  if (props.variant === 'compact' || !hasActiveScores.value || props.rows.length <= 1) {
-    phase.value = 'chart'
-    return
-  }
-  phaseTimer = window.setTimeout(() => {
-    phase.value = 'chart'
-  }, 1900)
+  if (props.variant === 'race') setTimeout(() => {
+    reordered.value = true
+    play('pop')
+  }, 2800)
 })
 
-onUnmounted(() => {
-  clearTimeout(phaseTimer)
+const shown = computed(() => {
+  const rows = props.rows.map((row) => {
+    const gain = award(row.participantId)
+    return { ...row, gain, now: Math.round(row.score - gain * (1 - progress.value)) }
+  })
+  return reordered.value ? rows : rows.sort((a, b) => b.score - b.gain - (a.score - a.gain))
 })
-
-const displayedRows = computed(() => {
-  if (props.variant === 'podium' && phase.value === 'podium' && hasActiveScores.value) {
-    const top = props.rows.slice(0, 3)
-    const order = [1, 0, 2] // 2-й слева, 1-й по центру, 3-й справа
-    return order.map((idx) => top[idx]).filter((r): r is Standing => Boolean(r))
-  }
-  return props.rows
-})
-
-const scoreBounds = computed(() => {
-  if (!props.rows.length) return { min: 0, max: 1 }
-  const scores = props.rows.map((r) => r.score)
-  const min = Math.min(0, ...scores)
-  const max = Math.max(1, ...scores)
-  return { min, max }
-})
-
-function barHeight(score: number): string {
-  if (!hasActiveScores.value) return '64px'
-
-  const { min, max } = scoreBounds.value
-  const range = Math.max(1, max - min)
-  const ratio = Math.max(0, (score - min) / range)
-  const MIN_PX = 48
-  const MAX_PX = 210
-  return `${Math.round(MIN_PX + ratio * (MAX_PX - MIN_PX))}px`
-}
-
-function rankClass(place: number, score: number): string {
-  // Пока у всех 0 баллов или у конкретного игрока <= 0 при наличии лидеров — не красим в медали
-  if (!hasActiveScores.value || score <= 0) return 'regular'
-  if (place === 1) return 'gold'
-  if (place === 2) return 'silver'
-  if (place === 3) return 'bronze'
-  return 'regular'
-}
-
-function entryDelay(place: number): string {
-  if (phase.value === 'podium' && hasActiveScores.value) {
-    if (place === 1) return '0ms'
-    if (place === 2) return '400ms'
-    if (place === 3) return '800ms'
-  }
-  return `${Math.min(Math.max(0, place - 4) * 70, 500)}ms`
-}
+const top = computed(() => Math.max(1, ...props.rows.map((r) => Math.max(r.score, r.score - award(r.participantId)))))
+const podium = computed(() => [props.rows[1], props.rows[0], props.rows[2]].filter((r): r is Standing => Boolean(r)))
 </script>
 
 <template>
-  <!-- Вариант 1: Вертикальный пьедестал / гистограмма (для экрана и итогов) -->
-  <div v-if="variant === 'podium'" class="standings-viewport">
-    <TransitionGroup name="podium-move" tag="ol" class="standings-bars">
-      <li
-        v-for="row in displayedRows"
-        :key="row.participantId"
-        class="bar-col"
-        :class="rankClass(row.place, row.score)"
-        :style="{ '--delay': entryDelay(row.place) }"
-      >
-        <div class="bar-head">
-          <Avatar :id="row.participantId" :letter="row.nick" size="small" />
-          <span class="bar-nick" :title="row.nick">{{ row.nick }}</span>
-        </div>
-
-        <div class="bar-pillar" :style="{ height: barHeight(row.score) }">
-          <span class="bar-score">{{ row.score }}</span>
-        </div>
+  <div v-if="variant === 'finale'" class="finale">
+    <Confetti />
+    <ol class="podium">
+      <li v-for="row in podium" :key="row.participantId" class="step" :class="`place-${Math.min(row.place, 3)}`">
+        <Crown v-if="row.place === 1" class="crown" :size="40" />
+        <Avatar :id="row.participantId" :letter="row.nick" />
+        <b>{{ row.nick }}</b>
+        <div class="block"><strong>{{ row.score }}</strong><span>{{ row.place }} место</span></div>
       </li>
-    </TransitionGroup>
+    </ol>
+    <Standings v-if="rows.length > 3" :rows="rows.slice(3)" variant="compact" />
   </div>
 
-  <!-- Вариант 2: Горизонтальный список (для бокового меню на телефонах) -->
-  <TransitionGroup v-else name="list" tag="ol" class="standings-compact">
-    <li
-      v-for="row in displayedRows"
-      :key="row.participantId"
-      class="compact-row"
-      :class="rankClass(row.place, row.score)"
-    >
-      <span v-if="hasActiveScores" class="compact-place">{{ row.place }}</span>
+  <TransitionGroup v-else name="race" tag="ol" class="standings" :class="variant">
+    <li v-for="(row, i) in shown" :key="row.participantId" :style="{ '--i': i, '--share': Math.max(0, row.now) / top }">
+      <span class="place">{{ reordered ? row.place : '' }}</span>
       <Avatar :id="row.participantId" :letter="row.nick" size="small" />
-      <span class="compact-nick grow" :title="row.nick">{{ row.nick }}</span>
-      <strong class="compact-score">{{ row.score }}</strong>
+      <span class="who">{{ row.nick }}</span>
+      <span v-if="row.gain" class="gain" :class="{ minus: row.gain < 0 }">{{ row.gain > 0 ? '+' : '' }}{{ row.gain }}</span>
+      <strong class="score">{{ row.now }}</strong>
     </li>
   </TransitionGroup>
 </template>

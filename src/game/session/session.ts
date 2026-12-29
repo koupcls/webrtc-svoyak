@@ -39,6 +39,14 @@ export class GameSession {
     this.state.phase = 'lobby'
   }
 
+  /** Removes every stage; players and teams stay. */
+  clearConfig(): void {
+    ensure(this.state.phase === 'lobby' || this.state.phase === 'ready', 'Игра уже идёт')
+    this.program = null
+    this.state.config = null
+    this.state.phase = 'lobby'
+  }
+
   confirm(): void {
     ensure(this.state.phase === 'lobby' && this.program, 'Сначала загрузите этапы')
     this.state.phase = 'ready'

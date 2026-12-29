@@ -74,6 +74,10 @@ export class ClientController {
     return this.send({ type: 'buzz', questionId, reactionMs: Date.now() - this.buzzerSeen.at })
   }
 
+  pick(questionId: string): Promise<Reply> {
+    return this.send({ type: 'select', questionId })
+  }
+
   addWord(text: string): Promise<Reply> {
     return this.send({ type: 'word.add', roundId: this.roundId, text })
   }

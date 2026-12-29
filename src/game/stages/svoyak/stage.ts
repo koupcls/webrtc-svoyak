@@ -47,7 +47,7 @@ export class SvoyakStage implements Stage<SvoyakState> {
 
   init(): SvoyakState {
     return {
-      phase: 'board', currentId: null, playedIds: [], lockedTeamIds: [], answeringTeamId: null,
+      phase: 'board', currentId: null, chooserId: null, playedIds: [], lockedTeamIds: [], answeringTeamId: null,
       buzzes: [], buzzerRound: 0, buzzerOpenedAt: 0, decideAt: null, scores: {}, previous: null,
     }
   }
@@ -55,7 +55,12 @@ export class SvoyakStage implements Stage<SvoyakState> {
   handle(state: SvoyakState, raw: unknown, actor: Actor, ctx: StageContext): SvoyakState {
     const command = parseSvoyakCommand(raw)
     if (command.type === 'buzz') return this.buzz(state, command, actor, ctx)
-    ensure(actor.kind === 'admin', 'Команда доступна только администратору')
+    // The only admin command a player may issue: picking a question when allowed to.
+    if (command.type === 'select' && actor.kind === 'player') {
+      ensure(actor.participantId === state.chooserId, 'Сейчас вопрос выбираете не вы')
+    } else {
+      ensure(actor.kind === 'admin', 'Команда доступна только администратору')
+    }
     const handler = this.adminHandlers[command.type] as (s: SvoyakState, c: AdminCommand, x: StageContext) => SvoyakState
     return handler(state, command, ctx)
   }
@@ -74,6 +79,7 @@ export class SvoyakStage implements Stage<SvoyakState> {
     const isAdmin = audience.kind === 'admin'
     return {
       phase: state.phase,
+      chooserId: state.chooserId,
       board: this.categories.map((c) => ({
         name: c.name,
         questions: c.questions.map((q) => ({ id: q.id, price: q.price, played: state.playedIds.includes(q.id) })),
@@ -106,7 +112,12 @@ export class SvoyakStage implements Stage<SvoyakState> {
       ensure(s.phase === 'board', 'Вопрос уже открыт')
       this.question(questionId)
       ensure(!s.playedIds.includes(questionId), 'Вопрос уже сыгран')
-      return { ...s, phase: 'question', currentId: questionId, lockedTeamIds: [], previous: null }
+      return { ...s, phase: 'question', currentId: questionId, chooserId: null, lockedTeamIds: [], previous: null }
+    },
+    setChooser: (s, { participantId }, ctx) => {
+      ensure(s.phase === 'board', 'Выбор доступен только на доске')
+      ensure(!participantId || ctx.participants.some((x) => x.id === participantId), 'Участник не найден')
+      return { ...s, chooserId: participantId }
     },
     openBuzzer: (s, _, ctx) => {
       ensure(s.phase === 'question', 'Сейчас нельзя открыть кнопку')

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Check, Minus, Plus, RotateCcw, X } from '@lucide/vue'
 import { computed, ref } from 'vue'
 import type { GameView } from '@/game/protocol'
 import { useHostStore } from '@/stores/host'
@@ -21,12 +22,26 @@ const answeringTeam = computed(() =>
   props.game.teams.find((t) => t.id === props.view.answeringTeamId)
 )
 
+const choosers = computed(() => props.game.participants.filter((p) => p.kind === 'online' && p.connected))
+const setChooser = (participantId: string | null) => send({ type: 'setChooser', participantId })
+
 const participantNick = (id: string) =>
   props.game.participants.find((p) => p.id === id)?.nick
 </script>
 
 <template>
   <div class="svoyak-host">
+    <section v-if="view.phase === 'board'" class="card chooser">
+      <h3>{{ view.chooserId ? `Выбирает ${participantNick(view.chooserId)}` : 'Кто выбирает вопрос' }}</h3>
+      <div class="chooser-list">
+        <button v-for="p in choosers" :key="p.id" type="button" class="chooser-option" :class="{ active: view.chooserId === p.id }"
+          :aria-pressed="view.chooserId === p.id" @click="setChooser(view.chooserId === p.id ? null : p.id)">
+          <Avatar :id="p.id" :letter="p.nick" size="small" />{{ p.nick }}
+        </button>
+        <p v-if="!choosers.length" class="muted">Нет игроков с телефоном. Выберите вопрос сами.</p>
+      </div>
+    </section>
+
     <!-- 1. Игровая доска -->
     <Board
       v-if="view.phase === 'board'"
@@ -68,14 +83,14 @@ const participantNick = (id: string) =>
               class="btn good big"
               @click="send({ type: 'judge', correct: true })"
             >
-              Верно (+{{ view.current.price }})
+              <Check :size="20" />Верно, +{{ view.current.price }}
             </button>
             <button
               type="button"
               class="btn danger big"
               @click="send({ type: 'judge', correct: false })"
             >
-              Неверно (−{{ view.current.price }})
+              <X :size="20" />Неверно, −{{ view.current.price }}
             </button>
           </div>
         </div>
@@ -137,7 +152,7 @@ const participantNick = (id: string) =>
             class="btn"
             @click="send({ type: 'undo' })"
           >
-            Отменить решение
+            <RotateCcw :size="16" />Отменить
           </button>
         </div>
       </section>
@@ -168,11 +183,11 @@ const participantNick = (id: string) =>
           <div class="tile-controls">
             <button
               type="button"
-              class="btn small step-btn"
+              class="btn icon"
               :title="`Отнять ${stepDelta}`"
               @click="send({ type: 'adjust', teamId: t.id, delta: -stepDelta })"
             >
-              −
+              <Minus :size="14" />
             </button>
             <strong
               class="tile-points"
@@ -185,11 +200,11 @@ const participantNick = (id: string) =>
             </strong>
             <button
               type="button"
-              class="btn small step-btn"
+              class="btn icon"
               :title="`Прибавить ${stepDelta}`"
               @click="send({ type: 'adjust', teamId: t.id, delta: stepDelta })"
             >
-              +
+              <Plus :size="14" />
             </button>
           </div>
         </div>
@@ -228,234 +243,3 @@ const participantNick = (id: string) =>
     </div>
   </div>
 </template>
-
-<style scoped>
-.svoyak-host {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.section-tag {
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-/* Карточка вопроса */
-.question-panel {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  box-shadow: 0 4px 0 var(--line);
-}
-
-.question-header {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-}
-
-.price-badge {
-  padding: 4px 12px;
-  border-radius: 999px;
-  background: var(--blue);
-  color: #fff;
-  font: 600 0.88rem var(--display);
-}
-
-.question-body {
-  font-size: 1.15rem;
-  font-weight: 600;
-  line-height: 1.45;
-  color: var(--ink);
-}
-
-.answer-box {
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: #f2f6f8;
-  border: 1px dashed var(--key-edge);
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.answer-label {
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--green-edge);
-}
-
-/* Пульт управления вопросом */
-.control-deck {
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  box-shadow: 0 4px 0 var(--line);
-}
-
-.answering-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  background: #fff9eb;
-  border: 1px solid var(--yellow);
-}
-
-.answering-who {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.turn-name {
-  font: 600 1.2rem var(--display);
-  color: var(--ink);
-}
-
-.judge-buttons {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.buzzing-banner {
-  padding: 10px 14px;
-  border-radius: 10px;
-  background: #eaf2f8;
-  border: 1px solid var(--blue);
-  color: var(--blue-edge);
-  font-weight: 600;
-  text-align: center;
-}
-
-.manual-assign {
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.teams-pick-grid {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.deck-footer {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  padding-top: 10px;
-  border-top: 1px solid var(--line);
-}
-
-/* Сетка очков этапа */
-.stage-scores-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  box-shadow: 0 3px 0 var(--line);
-}
-
-.team-scores-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
-  gap: 10px;
-}
-
-.team-score-tile {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #f6f8fa;
-  border: 1px solid var(--line);
-}
-
-.tile-top {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.tile-avatars {
-  display: flex;
-  align-items: center;
-  flex: none;
-}
-
-.tile-avatars > :not(:first-child) {
-  margin-left: -10px;
-}
-
-.tile-name {
-font-weight: 700;
-font-size: 0.95rem;
-color: var(--ink);
-white-space: nowrap;
-overflow: hidden;
-text-overflow: ellipsis;
-}
-.tile-controls {
-display: flex;
-align-items: center;
-justify-content: space-between;
-gap: 8px;
-padding-top: 8px;
-border-top: 1px solid var(--line);
-}
-.step-btn {
-width: 38px;
-min-height: 36px;
-padding: 0;
-margin-bottom: 0;
-font: 600 1.1rem var(--display);
-flex: none;
-}
-.tile-points {
-font: 600 1.15rem var(--display);
-color: var(--ink);
-text-align: center;
-min-width: 48px;
-}
-.tile-points.pos {
-color: var(--green-edge);
-}
-.tile-points.neg {
-color: var(--red-edge);
-}
-/* Завершение этапа */
-.finish-bar {
-display: flex;
-justify-content: center;
-padding-top: 4px;
-}
-.confirm-finish-box {
-width: 100%;
-display: flex;
-flex-wrap: wrap;
-align-items: center;
-justify-content: space-between;
-gap: 10px;
-padding: 10px 14px;
-border-radius: 12px;
-background: var(--paper);
-border: 1px solid var(--line);
-font-size: 0.92rem;
-font-weight: 600;
-}
-</style>

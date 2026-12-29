@@ -1,10 +1,12 @@
 <script setup lang="ts">
+import { ArrowDown, ArrowUp, Copy, Trash2, Users } from '@lucide/vue'
 import QRCode from 'qrcode'
 import { computed, ref, watch } from 'vue'
 import type { GameView } from '@/game/protocol'
 import example from '@/game/config.example.json'
 import { useAppStore } from '@/stores/app'
 import { useHostStore } from '@/stores/host'
+import ConfigPreview from '../components/ConfigPreview.vue'
 import { gameFiles } from '../composables/files'
 import { attempt, notify } from '../composables/toast'
 
@@ -31,6 +33,14 @@ function apply(next: any) {
   return attempt(() => {
     hostStore.host().execute((s) => s.loadConfig(next))
     config.value = next
+  })
+}
+const confirmingClear = ref(false)
+function clearAll() {
+  attempt(() => {
+    hostStore.host().execute((s) => s.clearConfig())
+    config.value = null
+    confirmingClear.value = false
   })
 }
 function edit(change: (draft: any) => void) {
@@ -73,7 +83,7 @@ function copy() {
     <img v-if="qr" :src="qr" alt="QR-код комнаты" />
     <div class="stack">
       <p class="code">{{ app.roomCode }}</p>
-      <button class="btn" @click="copy">Скопировать ссылку</button>
+      <button class="btn" @click="copy"><Copy :size="16" />Скопировать ссылку</button>
     </div>
   </section>
 
@@ -89,15 +99,29 @@ function copy() {
     <section class="card stack">
       <h2>Этапы по порядку</h2>
       <TransitionGroup name="list" tag="ol" class="plain stack">
-        <li v-for="(stage, i) in (config.stages as any[])" :key="stage.title + stage.type" class="row wrap">
-          <b class="grow">{{ i + 1 }}. {{ stage.title }}</b>
-          <label class="check"><input type="checkbox" :checked="stage.keepTeamsAfter"
-            @change="edit((d) => (d.stages[i].keepTeamsAfter = !d.stages[i].keepTeamsAfter))" />Сохранить команды</label>
-          <button class="btn small" :disabled="i === 0" @click="moveStage(i, -1)">Выше</button>
-          <button class="btn small" :disabled="i === config.stages.length - 1" @click="moveStage(i, 1)">Ниже</button>
-          <button class="btn small danger" :disabled="config.stages.length === 1" @click="edit((d) => d.stages.splice(i, 1))">Убрать</button>
+        <li v-for="(stage, i) in (config.stages as any[])" :key="`${stage.type}-${stage.title}`" class="stage-row">
+          <b class="grow">{{ i + 1 }}. {{ stage.title ?? stage.type }}</b>
+          <button class="btn icon" :class="{ pressed: stage.keepTeamsAfter }" :aria-pressed="Boolean(stage.keepTeamsAfter)"
+            title="Сохранить команды после этапа" aria-label="Сохранить команды после этапа"
+            @click="edit((d) => (d.stages[i].keepTeamsAfter = !d.stages[i].keepTeamsAfter))"><Users :size="16" /></button>
+          <button class="btn icon" title="Выше" aria-label="Выше" :disabled="i === 0" @click="moveStage(i, -1)"><ArrowUp :size="16" /></button>
+          <button class="btn icon" title="Ниже" aria-label="Ниже" :disabled="i === config.stages.length - 1" @click="moveStage(i, 1)"><ArrowDown :size="16" /></button>
+          <button class="btn icon danger" title="Убрать этап" aria-label="Убрать этап"
+            @click="config.stages.length === 1 ? clearAll() : edit((d) => d.stages.splice(i, 1))"><Trash2 :size="16" /></button>
         </li>
       </TransitionGroup>
+    </section>
+
+    <section class="card stack">
+      <h2>Предпросмотр</h2>
+      <p class="muted">Здесь видны ответы. Не показывайте эту страницу игрокам.</p>
+      <ConfigPreview :config="config" />
+      <button v-if="!confirmingClear" class="btn quiet" @click="confirmingClear = true"><Trash2 :size="16" />Очистить все этапы</button>
+      <div v-else class="row wrap">
+        <span class="grow">Убрать все этапы? Игроки и команды останутся.</span>
+        <button class="btn danger" @click="clearAll">Очистить</button>
+        <button class="btn" @click="confirmingClear = false">Оставить</button>
+      </div>
     </section>
 
     <details class="card stack">

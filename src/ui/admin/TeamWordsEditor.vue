@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Minus, Plus, RotateCcw, Unlink, X } from '@lucide/vue'
 import { reactive, ref } from 'vue'
 import Avatar from '../components/Avatar.vue'
 
@@ -111,7 +112,7 @@ function submitNew() {
             :disabled="w.rejected"
             @click="emit('setPoints', w.id, (w.points ?? 0) - 1)"
           >
-            −
+            <Minus :size="14" />
           </button>
           <input
             type="number"
@@ -126,7 +127,7 @@ function submitNew() {
             :disabled="w.rejected"
             @click="emit('setPoints', w.id, (w.points ?? 0) + 1)"
           >
-            +
+            <Plus :size="14" />
           </button>
         </div>
 
@@ -138,7 +139,7 @@ function submitNew() {
             title="Разъединить"
             @click="emit('unmerge', w.id)"
           >
-            ⇄
+            <Unlink :size="14" />
           </button>
           <button
             type="button"
@@ -147,7 +148,8 @@ function submitNew() {
             :title="w.rejected ? 'Вернуть' : 'Не засчитать'"
             @click="emit('reject', w.id, !w.rejected)"
           >
-            {{ w.rejected ? '↺' : '✕' }}
+            <RotateCcw v-if="w.rejected" :size="14" />
+            <X v-else :size="14" />
           </button>
         </div>
       </li>
@@ -164,191 +166,7 @@ function submitNew() {
         maxlength="60"
         placeholder="Слово за команду…"
       />
-      <button type="submit" class="btn small" :disabled="!newWord.trim()">+</button>
+      <button type="submit" class="btn small" :disabled="!newWord.trim()" aria-label="Добавить слово"><Plus :size="16" /></button>
     </form>
   </section>
 </template>
-
-<style scoped>
-.team-words-card {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-  box-shadow: 0 3px 0 var(--line);
-}
-
-.team-card-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding-bottom: 8px;
-  border-bottom: 1px solid var(--line);
-}
-
-.team-identity {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  min-width: 0;
-}
-
-.team-identity h3 {
-  margin: 0;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.mini-avatars {
-  display: flex;
-  flex: none;
-}
-
-.mini-avatars > :not(:first-child) {
-  margin-left: -10px;
-}
-
-.words-counter {
-  font: 600 0.85rem var(--display);
-  padding: 2px 8px;
-  border-radius: 999px;
-  background: var(--key);
-  border: 1px solid var(--key-edge);
-  flex: none;
-}
-
-.round-subtotal {
-  font: 600 0.9rem var(--display);
-  padding: 3px 10px;
-  border-radius: 999px;
-  background: #eaf4ee;
-  border: 1px solid var(--green);
-  color: var(--green-edge);
-  flex: none;
-}
-
-.words-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-}
-
-.word-item {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 4px 6px;
-  border-radius: 10px;
-  background: #f6f8fa;
-  border: 1px solid var(--line);
-}
-
-.word-item.selected {
-  border-color: var(--blue);
-  background: #eaf2f8;
-}
-
-.word-item.grouped {
-  border-left: 4px solid var(--yellow);
-}
-
-.word-item.rejected {
-  opacity: 0.55;
-  background: #fbedeb;
-}
-
-.word-item.rejected .word-edit-input {
-  text-decoration: line-through;
-}
-
-.word-check {
-  width: 18px;
-  height: 18px;
-  min-height: 18px;
-  flex: none;
-  cursor: pointer;
-}
-
-.word-edit-input {
-  min-height: 34px;
-  min-width: 70px;
-  padding: 4px 8px;
-  font-size: 0.92rem;
-  font-weight: 600;
-  background: var(--paper);
-}
-
-.word-points-box {
-  display: flex;
-  align-items: center;
-  gap: 3px;
-  flex: none;
-}
-
-.pts-step {
-  width: 26px;
-  min-height: 30px;
-  padding: 0;
-  margin-bottom: 0;
-  font-weight: 700;
-}
-
-.pts-input {
-  width: 40px;
-  min-height: 30px;
-  padding: 2px 4px;
-  text-align: center;
-  font: 600 0.88rem var(--display);
-  background: var(--paper);
-  -moz-appearance: textfield;
-}
-
-.pts-input::-webkit-outer-spin-button,
-.pts-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.word-actions {
-  display: flex;
-  gap: 4px;
-  flex: none;
-}
-
-.icon-btn {
-  width: 30px;
-  min-height: 30px;
-  padding: 0;
-  margin-bottom: 0;
-  font-size: 0.85rem;
-}
-
-.empty-words {
-  text-align: center;
-  padding: 12px 0;
-  font-size: 0.9rem;
-}
-
-.add-word-form {
-  display: flex;
-  gap: 6px;
-  padding-top: 8px;
-  border-top: 1px solid var(--line);
-}
-
-.add-word-form input {
-  min-height: 36px;
-  padding: 4px 10px;
-  font-size: 0.9rem;
-}
-
-.add-word-form .btn {
-  min-height: 36px;
-  margin-bottom: 0;
-  font-weight: 700;
-}
-</style>

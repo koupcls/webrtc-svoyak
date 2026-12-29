@@ -1,0 +1,24 @@
+.reveal { display: flex; flex-direction: column; gap: 16px; width: 100%; }
+.legend { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; font-size: 0.85rem; }
+.legend li { display: flex; align-items: center; gap: 6px; padding: 4px 12px; border-radius: 99px; color: var(--ink); background: var(--leaf-wash); }
+.legend li.shared { background: var(--butter-wash); }
+.legend li.zero { background: var(--brick-wash); }
+.reveal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; align-items: start; }
+.team-column { display: flex; flex-direction: column; gap: 10px; padding: 12px; animation: rise 450ms var(--spring) backwards; animation-delay: calc(var(--i) * 100ms); }
+.team-column header { display: flex; align-items: center; gap: 8px; }
+.team-column h3 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.total { font: 400 1.1rem var(--display); animation: stamp 450ms var(--spring); }
+.team-column ul { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.word { display: flex; align-items: center; gap: 8px; padding: 9px 12px; border-radius: 12px; border: 2px solid var(--line); background: #fff; font-weight: 800; transition: background 300ms, border-color 300ms, color 300ms, opacity 500ms; }
+.word-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.word-icon { flex: none; animation: stamp 400ms var(--spring); }
+.word-points { font-family: var(--display); font-weight: 400; animation: stamp 500ms var(--spring); }
+.word.unique { background: var(--leaf-wash); border-color: var(--leaf); color: var(--leaf-edge); animation: pulse-once 600ms var(--spring); }
+.word.shared { background: var(--butter-wash); border-color: var(--sun); animation: pulse-once 600ms var(--spring); }
+.word.zero { background: var(--brick-wash); border-color: var(--brick); color: var(--brick-edge); animation: shake 500ms; }
+.word.zero .word-text { text-decoration: line-through 3px; }
+/* Once sunk, zero-point words fade to grey. */
+.word.zero ~ .word.zero { opacity: 0.6; }
+.word.unique ~ .word.zero, .word.shared ~ .word.zero { opacity: 0.6; filter: grayscale(0.7); }
+.sink-move { transition: transform 700ms var(--spring); }
+.column-score { text-align: right; color: var(--ink-soft); }
