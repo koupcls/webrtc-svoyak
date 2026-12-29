@@ -1,0 +1,21 @@
+@import url('https://fonts.googleapis.com/css2?family=Golos+Text:wght@400;600;700&family=Unbounded:wght@600&display=swap');
+
+:root {
+  --table: #dce2e6;
+  --paper: #ffffff;
+  --ink: #1d2733;
+  --muted: #5d6a78;
+  --line: #c3ccd4;
+  --blue: #33628c;
+  --blue-edge: #234664;
+  --green: #417a5b;
+  --green-edge: #2c5740;
+  --red: #a44d43;
+  --red-edge: #77352e;
+  --yellow: #e3b04b;
+  --key: #f7f9fa;
+  --key-edge: #aab5bf;
+  --radius: 14px;
+  --body: 'Golos Text', system-ui, sans-serif;
+  --display: 'Unbounded', 'Golos Text', system-ui, sans-serif;
+}

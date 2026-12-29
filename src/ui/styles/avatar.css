@@ -1,0 +1,6 @@
+.profile { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.profile .field { width: 100%; }
+.face { width: 144px; height: 144px; padding: 0; border-radius: 28px; overflow: hidden; }
+.face img { display: block; width: 100%; height: 100%; }
+.drawing { width: 100%; aspect-ratio: 1; border: 2px solid var(--ink); border-radius: 12px; touch-action: none; cursor: crosshair; }
+.drawing.erasing { cursor: cell; }

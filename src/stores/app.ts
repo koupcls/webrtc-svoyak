@@ -1,6 +1,8 @@
 import type { AppRole, RoleRoom } from "@/types/types"
 import { defineStore } from "pinia"
 import { joinRoom, roles, type Room } from "trystero"
+import { useRoomStore } from "./room"
+import { useBeaconActions } from "@/network/beaconActions"
 
 const TIMEOUT_MILLIS = 10000
 
@@ -12,11 +14,11 @@ interface AppState {
 
     userId: string,
 
-    roles: string[],
-
     appId: string,
 
     isLoading: boolean,
+
+    error: string
 }
 
 export const useAppStore = defineStore('app', {
@@ -28,11 +30,11 @@ export const useAppStore = defineStore('app', {
 
         userId: '',
 
-        roles: [],
-
         appId: import.meta.env.VITE_APP_ID ?? 'default-app-id',
 
-        isLoading: false
+        isLoading: false,
+
+        error: ''
     }),
 
     getters: {
@@ -41,10 +43,6 @@ export const useAppStore = defineStore('app', {
             const url = new URL(window.location.origin + window.location.pathname)
             url.searchParams.set("room", this.roomId)
             return url.toString()
-        },
-
-        isAdmin(): boolean {
-            return this.roles.includes("admin")
         },
     },
 
@@ -69,10 +67,9 @@ export const useAppStore = defineStore('app', {
 
                 await createdRoom.ready
                 this.room = createdRoom
-                this.bindRoleListener(createdRoom)
 
                 await this.updateSelf()
-                
+
                 // Create beacon room
                 this.createBeacon(this.roomCode, this.roomId)
 
@@ -82,28 +79,36 @@ export const useAppStore = defineStore('app', {
             }
         },
 
+        // Admin reloaded the page: rejoin with the same identity and reopen code joining
+        async restoreRoom(roomId: string) {
+            await this.joinById(roomId)
+            if (!this.room || !useRoomStore().isAdmin) throw new Error('Не удалось восстановить комнату')
+            this.createBeacon(this.roomCode, roomId)
+        },
+
         joinBeacon(beaconRoomCode: string): RoleRoom {
             return joinRoom(
                 {
                     appId: this.appId,
-                    identity: "none"
                 },
                 `beacon:${beaconRoomCode}`
             ) as RoleRoom
         },
 
-        createResolveAction(beaconRoom: RoleRoom) {
-            return beaconRoom.makeAction<{ fullRoomId: string }>('resolve')
-        },
-
         createBeacon(beaconRoomCode: string, fullRoomId: string) {
             // Create beacon room to activate code joining
             const beacon = this.joinBeacon(beaconRoomCode)
+            const { resolveAction, rejectAction } = useBeaconActions(beacon)
 
-            const resolve = this.createResolveAction(beacon)
             // When someone joins beacon room, send him a full room id
             beacon.onPeerJoin((peer) => {
-                resolve.send({ fullRoomId: fullRoomId }, { target: peer.peerId })
+                const check = useRoomStore().canJoin(peer.userId)
+                if (!check.allowed) {
+                    rejectAction.send({ reason: check.reason }, { target: peer.peerId })
+                    return
+                }
+
+                resolveAction.send({ fullRoomId: fullRoomId }, { target: peer.peerId })
             })
 
             this.beaconRoom = beacon;
@@ -129,7 +134,14 @@ export const useAppStore = defineStore('app', {
                         reject(new Error("Комната не найдена или хост не в сети"))
                     }, TIMEOUT_MILLIS)
 
-                    const resolveAction = this.createResolveAction(beacon)
+                    const { resolveAction, rejectAction } = useBeaconActions(beacon)
+
+                    // On beacon rejection
+                    rejectAction.onMessage(async (data) => {
+                        clearTimeout(timer)
+                        await beacon.leave()
+                        reject(new Error(data.reason))
+                    })
 
                     // On message action
                     resolveAction.onMessage(async (data) => {
@@ -143,8 +155,9 @@ export const useAppStore = defineStore('app', {
                 await this.connectToRoom(fullRoomId)
                 this.roomCode = code
             }
-            catch(err) {
+            catch (err) {
                 console.error(err)
+                this.error = err instanceof Error ? err.message : String(err)
             }
 
             finally {
@@ -190,17 +203,14 @@ export const useAppStore = defineStore('app', {
 
             await joinedRoom.ready
             this.room = joinedRoom
-            this.bindRoleListener(joinedRoom)
 
             await this.updateSelf()
-        },
 
-        bindRoleListener(targetRoom: RoleRoom) {
-            targetRoom.onRoleChange(({ roles, local }) => {
-                if (local) {
-                    this.roles = roles as AppRole[]
-                }
-            })
+            const check = useRoomStore().canJoin(this.userId)
+            if (check.allowed == false) {
+                this.leaveRoom()
+                throw new Error(check.reason)
+            }
         },
 
         async leaveRoom() {
@@ -214,7 +224,8 @@ export const useAppStore = defineStore('app', {
                 this.room = null
                 this.roomId = ""
                 this.roomCode = ""
-                this.roles = []
+
+                useRoomStore().reset()
             }
         },
 
@@ -223,9 +234,9 @@ export const useAppStore = defineStore('app', {
 
             const self = await this.room.getSelf()
             this.roomId = self.roomId
-            this.roles = self.roles
             this.userId = self.userId
-            console.log(self)
+
+            useRoomStore().initRoom(this.room)
         },
 
         generateRoomCode(): string {
