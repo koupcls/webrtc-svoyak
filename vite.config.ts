@@ -16,6 +16,7 @@ export default defineConfig({
     
     
   },
+  base: '/webrtc-svoyak/', 
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),
