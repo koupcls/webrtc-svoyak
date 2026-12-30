@@ -9,6 +9,9 @@ import Board from '../components/Board.vue'
 import SoundToggle from '../components/SoundToggle.vue'
 import AssociationsWriter from '../components/AssociationsWriter.vue'
 import AvatarEditor from '../components/AvatarEditor.vue'
+import ChooserRoulette from '../components/ChooserRoulette.vue'
+import LobbyPad from '../components/LobbyPad.vue'
+import { useDraw } from '../composables/draw'
 import MediaBlocks from '../components/MediaBlocks.vue'
 import StageDisplay from '../components/StageDisplay.vue'
 import WaitStatus from '../components/WaitStatus.vue'
@@ -47,28 +50,15 @@ const scoreboard = computed(() => {
 
   const teams = state.value?.teams ?? []
   const stageScores: Record<string, number> = view.value?.scores ?? {}
-  const gains: Record<string, number> =
-    view.value?.phase === 'scored' ? (view.value?.lastRoundGains ?? {}) : {}
 
   return teams
     .map((t) => ({
       id: t.id,
       name: t.name,
       score: stageScores[t.id] ?? 0,
-      gain: gains[t.id] ?? 0,
       isMine: t.id === team.value?.id,
     }))
     .sort((a, b) => b.score - a.score)
-})
-
-const myScore = computed(() => {
-  if (!team.value) return 0
-  return view.value?.scores?.[team.value.id] ?? 0
-})
-
-const myGain = computed(() => {
-  if (!team.value || view.value?.phase !== 'scored') return 0
-  return view.value?.lastRoundGains?.[team.value.id] ?? 0
 })
 
 const stageTitle = computed(() => state.value?.stage?.title || 'Игровой стол')
@@ -80,20 +70,24 @@ const canBuzz = computed(
 )
 
 const canPick = computed(() => view.value?.phase === 'board' && view.value.chooserId === app.userId)
-const pressed = computed(() => view.value?.phase === 'buzzing' && buzzedRound.value === view.value.buzzerRound)
-const buzzedRound = ref(-1)
+const buzzKey = computed(() => `${state.value?.stage?.id}:${view.value?.current?.id}:${view.value?.buzzerRound}`)
+const buzzed = ref('')
+const pressed = computed(() => view.value?.phase === 'buzzing' && buzzed.value === buzzKey.value)
+const screens = computed(() => Object.keys(state.value?.loading ?? {}))
+const draw = useDraw(() => state.value?.stage?.id, () => view.value?.draw)
+watch(() => state.value?.phase, (phase) => phase === 'lobby' && draw.reset())
 
 async function buzz() {
-  buzzedRound.value = view.value.buzzerRound
+  buzzed.value = buzzKey.value
   navigator.vibrate?.(60)
   play('buzz')
-  if (!(await attempt(() => store.client!.buzz()))) buzzedRound.value = -1
+  if (!(await attempt(() => store.client!.buzz()))) buzzed.value = ''
 }
 async function add(text: string) {
   if (await attempt(() => store.client!.addWord(text))) play('pop')
 }
 
-watch(canPick, (value) => {
+watch(() => canPick.value && !draw.rolling.value, (value) => {
   if (!value) return
   play('go')
   navigator.vibrate?.([80, 60, 80])
@@ -117,8 +111,6 @@ const confirmingLeave = ref(false)
         <span class="stage-label">{{ stageTitle }}</span>
         <div v-if="team" class="my-team-line">
           <span class="team-name">{{ team.name }}</span>
-          <span v-if="isPlayingStage" class="my-score-pill">{{ myScore }}</span>
-          <span v-if="myGain > 0" class="my-gain-pill">+{{ myGain }}</span>
         </div>
       </div>
 
@@ -171,10 +163,11 @@ const confirmingLeave = ref(false)
         subtitle="Ждём данные от ведущего…"
       />
 
+      <LobbyPad v-else-if="(state.phase === 'lobby' || state.phase === 'ready') && screens.length" :screens="screens" />
+
       <WaitStatus
         v-else-if="state.phase === 'lobby' || state.phase === 'ready'"
-        :badge="team ? `Команда: ${team.name}` : 'Вы в игре'"
-        title="Готовы к раунду"
+        title="Вы в игре"
         subtitle="Ведущий настраивает этап. Скоро начнём!"
       />
 
@@ -188,10 +181,11 @@ const confirmingLeave = ref(false)
 
       <WaitStatus
         v-else-if="state.phase === 'review'"
-        :badge="team ? team.name : undefined"
         title="Подводим итоги"
         subtitle="Считаем баллы и обновляем таблицу лидеров…"
       />
+
+      <ChooserRoulette v-else-if="view && draw.rolling.value" :candidates="view.draw" :winner="view.chooserId" :participants="state.participants" @done="draw.finish" />
 
       <template v-else-if="view && canPick">
         <p class="chooser-banner">Ваш ход: выберите вопрос</p>
@@ -200,7 +194,7 @@ const confirmingLeave = ref(false)
 
       <template v-else-if="view && type === 'svoyak' && view.phase !== 'board'">
         <article v-if="view.current" class="card question">
-          <MediaBlocks :blocks="view.current.question" :resolve="resolve" />
+          <MediaBlocks :blocks="view.current.question" :resolve="resolve" :reading="view.reading" />
           <MediaBlocks
             v-if="view.phase === 'reveal' && view.current.answer"
             class="answer"
@@ -238,7 +232,7 @@ const confirmingLeave = ref(false)
         @remove="(id) => attempt(() => store.client!.removeWord(id))"
       />
 
-      <StageDisplay
+      <StageDisplay :team-id="team?.id"
         v-else-if="view"
         :game="state"
         :view="view"
@@ -258,7 +252,6 @@ const confirmingLeave = ref(false)
         >
           <span class="score-rank">{{ idx + 1 }}</span>
           <span class="score-name">{{ item.name }}</span>
-          <span v-if="item.gain > 0" class="pill-gain">+{{ item.gain }}</span>
           <strong class="score-val">{{ item.score }}</strong>
         </div>
       </div>

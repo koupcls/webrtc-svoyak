@@ -8,6 +8,7 @@ import Setup from '../admin/Setup.vue'
 import SvoyakControls from '../admin/SvoyakControls.vue'
 import Avatar from '../components/Avatar.vue'
 import InfoScreen from '../components/InfoScreen.vue'
+import NumberField from '../components/NumberField.vue'
 import SidePanel from '../components/SidePanel.vue'
 import { useDeadline, useSecondsLeft } from '../composables/deadline'
 import { attempt } from '../composables/toast'
@@ -45,10 +46,6 @@ function updateAwardValue(id: string, value: number) {
   attempt(() => hostStore.host().execute((s) => s.setAward(id, safe)))
 }
 
-function setAward(id: string, event: Event) {
-  updateAwardValue(id, Number((event.target as HTMLInputElement).value))
-}
-
 async function closeGame() {
   await hostStore.close()
   await app.leaveRoom()
@@ -57,8 +54,9 @@ async function closeGame() {
 
 <template>
   <div v-if="game" class="layout">
-    <SidePanel :title="app.roomCode ? `Комната #${app.roomCode}` : 'Управление'">
-      <div v-if="app.roomCode" class="room-code-card">
+    <SidePanel title="Игроки и команды">
+      <!-- During setup the code and link are already on the main page. -->
+      <div v-if="app.roomCode && game.phase !== 'lobby' && game.phase !== 'ready'" class="room-code-card">
         <div class="room-code-meta">
           <span class="room-code-label">Код комнаты</span>
           <strong class="room-code-digits">{{ formattedCode }}</strong>
@@ -104,8 +102,7 @@ async function closeGame() {
               <div class="award-player-meta">
                 <strong class="award-nick">{{ nick(a.participantId) }}</strong>
                 <span class="award-balance">
-                  Было: {{ currentTotal(a.participantId) }} →
-                  <b>{{ currentTotal(a.participantId) + a.points }}</b>
+                  Станет: <b>{{ currentTotal(a.participantId) + a.points }}</b>
                 </span>
               </div>
             </div>
@@ -120,16 +117,8 @@ async function closeGame() {
                 −100
               </button>
 
-              <input
-                class="award-input"
-                :class="{
-                  pos: a.points > 0,
-                  neg: a.points < 0,
-                }"
-                type="number"
-                :value="a.points"
-                @change="setAward(a.participantId, $event)"
-              />
+              <NumberField class="award-input" :class="{ pos: a.points > 0, neg: a.points < 0 }" label="Очки за этап"
+                :value="a.points" @commit="(points) => updateAwardValue(a.participantId, points)" />
 
               <button
                 type="button"
@@ -156,8 +145,12 @@ async function closeGame() {
       <AssociationsControls v-else-if="view && type === 'associations'" :game="game" :view="view" />
       <template v-else-if="view && type">
         <InfoScreen :type="type" :view="view" :game="game" />
+        <div v-if="type === 'finale'" class="stack">
+          <button class="btn primary big" @click="attempt(() => hostStore.host().newGame())">Вернуться к настройке игры</button>
+          <p class="muted">Игроки останутся в комнате, очки начнутся с нуля.</p>
+        </div>
         <button
-          v-if="game.phase === 'playing'"
+          v-else-if="game.phase === 'playing'"
           class="btn primary big"
           @click="attempt(() => hostStore.host().command({ type: 'continue' }))"
         >

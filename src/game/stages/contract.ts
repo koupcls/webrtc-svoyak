@@ -1,5 +1,6 @@
 import type { Standing, Award } from '../domain/scoring'
 import type { Actor, AssetId, Audience, Distribution, Participant, Team, TeamId } from '../domain/types'
+import type { StageTag } from './tags'
 import type { Raw } from './validate'
 
 export interface StageInfo {
@@ -7,6 +8,7 @@ export interface StageInfo {
   type: string
   title: string
   description: string
+  tags?: StageTag[]
 }
 
 export interface ScoringRules {
@@ -16,6 +18,8 @@ export interface ScoringRules {
 
 export interface StageContext {
   now: number
+  /** 0..1, injected so that stages stay testable. */
+  random: () => number
   teams: Team[]
   participants: Participant[]
   standings: Standing[]
@@ -47,7 +51,24 @@ export interface Stage<State = unknown> {
   visibleAssets(state: State): AssetId[]
 }
 
+/** Describes one option, so the admin UI can be built for any stage without new code. */
+export type SettingField = { key: string; label: string; hint?: string } & (
+  | { kind: 'toggle'; default: boolean }
+  | { kind: 'tags'; default: StageTag[] }
+  | { kind: 'number'; default: number; min: number; max: number }
+  | { kind: 'text'; default: string }
+  | { kind: 'select'; default: string; options: { value: string; label: string }[] }
+)
+
 export interface StagePlugin {
   readonly type: string
+  /** Shown in the editor. */
+  readonly name: string
+  /** What the game supports by default; a stage may override it with its own `tags`. */
+  readonly tags: StageTag[]
+  /** A minimal valid stage, used by the editor. */
+  template(): Raw
+  /** Own options of the game. Required: every new game has to describe its settings. */
+  readonly settings: SettingField[]
   create(id: string, raw: Raw): Stage
 }

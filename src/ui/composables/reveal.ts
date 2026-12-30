@@ -1,33 +1,44 @@
-import { onUnmounted, ref } from 'vue'
+import { computed, onUnmounted, ref } from 'vue'
 import type { WordTone } from '@/game/stages/associations/words'
 import { play, type SoundName } from './sound'
 
-/** Step at which a tone gets its colour; on the next step its words move down. */
-const PAINT: Record<WordTone, number> = { zero: 1, shared: 3, unique: 5 }
-const SOUND: Record<number, SoundName> = { 1: 'cross', 3: 'yellow', 5: 'green' }
-const DELAYS = [1400, 1100, 1300, 1100, 1300]
+/** Acts of the show: everyone's words, then synonyms, then repeats, then unique ones. */
+const PAINT: Record<WordTone, number> = { zero: 1, synonym: 3, repeat: 6, unique: 8 }
+const SINK: Record<WordTone, number> = { zero: 2, synonym: 5, repeat: 7, unique: Infinity }
+const DEPTH: Record<WordTone, number> = { unique: 0, repeat: 1, synonym: 2, zero: 3 }
+const SOUND: Record<number, SoundName> = { 1: 'cross', 3: 'yellow', 6: 'pop', 8: 'green' }
+const JOIN = 4
+const LAST = 8
 
-export function useWordReveal(words: () => { tone?: WordTone }[]) {
+const toneOfStep = (step: number): WordTone =>
+  step <= 2 ? 'zero' : step <= 5 ? 'synonym' : step <= 7 ? 'repeat' : 'unique'
+
+export function useWordReveal(words: () => { tone: WordTone }[]) {
   const step = ref(0)
   let timer: ReturnType<typeof setTimeout>
 
   function advance() {
     step.value++
-    const sound = SOUND[step.value]
-    const tone = (Object.keys(PAINT) as WordTone[]).find((t) => PAINT[t] === step.value)
-    if (sound && words().some((w) => w.tone === tone)) play(sound)
-    if (step.value < DELAYS.length) timer = setTimeout(advance, DELAYS[step.value])
+    const present = words().some((w) => w.tone === toneOfStep(step.value))
+    if (present && SOUND[step.value]) play(SOUND[step.value]!)
+    if (step.value === LAST) return
+    // Acts without words are skipped almost at once.
+    const nextPresent = words().some((w) => w.tone === toneOfStep(step.value + 1))
+    timer = setTimeout(advance, nextPresent ? 1700 : 120)
   }
-  timer = setTimeout(advance, DELAYS[0])
+  timer = setTimeout(advance, 1400)
   onUnmounted(() => clearTimeout(timer))
 
-  const painted = (tone?: WordTone) => Boolean(tone) && step.value >= PAINT[tone!]
-
-  /** Unique words end on top, shared below them, zero-point words at the bottom. */
-  const rank = (tone?: WordTone) => {
-    if (tone === 'zero' && step.value >= 2) return 2
-    if (tone === 'shared' && step.value >= 4) return 1
-    return 0
+  return {
+    painted: (tone: WordTone) => step.value >= PAINT[tone],
+    rank: (tone: WordTone) => (step.value >= SINK[tone] ? DEPTH[tone] : 0),
+    joined: computed(() => step.value >= JOIN),
+    done: computed(() => step.value >= LAST),
   }
-  return { painted, rank }
 }
+
+export type Reveal = ReturnType<typeof useWordReveal>
+
+const PHRASES = ['Одно и то же', 'Похожи по смыслу', 'Синонимы', 'Мысли сошлись', 'Разными словами об одном', 'Почти близнецы']
+export const synonymPhrase = (groupNo: number) => PHRASES[groupNo % PHRASES.length]!
+export const groupColor = (groupNo: number | null | undefined) => (groupNo == null ? undefined : `var(--g${groupNo % 6})`)

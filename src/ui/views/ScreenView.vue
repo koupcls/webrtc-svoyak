@@ -2,15 +2,17 @@
 import QRCode from 'qrcode'
 import { computed, ref, watch } from 'vue'
 import { useClientStore } from '@/stores/client'
-import Avatar from '../components/Avatar.vue'
+import LobbyRocket from '../components/LobbyRocket.vue'
 import SoundToggle from '../components/SoundToggle.vue'
 import StageDisplay from '../components/StageDisplay.vue'
 import { useSecondsLeft } from '../composables/deadline'
 import { urlOf } from '../composables/files'
 import { useGameSounds } from '../composables/gameSounds'
 import { play } from '../composables/sound'
+import { useDraw } from '../composables/draw'
 
 const store = useClientStore()
+const draw = useDraw(() => undefined, () => null)
 const state = computed(() => store.client?.state ?? null)
 const view = computed<any>(() => store.client?.stageView ?? null)
 const seconds = useSecondsLeft(computed(() => store.client?.deadline ?? null))
@@ -23,6 +25,7 @@ useGameSounds({
   seconds: () => seconds.value,
   view: () => view.value,
 })
+watch(() => state.value?.phase, (phase) => phase === 'lobby' && draw.reset())
 watch(() => state.value?.participants.length, (next, previous) => {
   if (previous !== undefined && next! > previous) play('pop')
 })
@@ -36,7 +39,7 @@ watch(() => state.value?.inviteLink, async (link) => {
   <main class="screen">
     <SoundToggle />
     <p v-if="!state" class="lead">Ждём ведущего…</p>
-    <div v-else-if="state.phase === 'lobby' || state.phase === 'ready'" class="stage">
+    <div v-else-if="state.phase === 'lobby' || state.phase === 'ready'" class="stage lobby">
       <div class="join card">
         <img v-if="qr" :src="qr" alt="QR-код комнаты" />
         <div>
@@ -44,9 +47,7 @@ watch(() => state.value?.inviteLink, async (link) => {
           <p class="code">{{ state.roomCode }}</p>
         </div>
       </div>
-      <TransitionGroup name="list" tag="div" class="crowd">
-        <Avatar v-for="(p, i) in state.participants" :key="p.id" :style="{ '--i': i }" :id="p.id" :name="p.nick" :offline="!p.connected" />
-      </TransitionGroup>
+      <LobbyRocket :participants="state.participants" />
     </div>
     <p v-else-if="state.phase === 'countdown'" :key="seconds ?? 0" class="countdown">{{ seconds }}</p>
     <p v-else-if="state.phase === 'review'" class="lead">Подводим итоги…</p>

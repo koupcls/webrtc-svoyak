@@ -139,7 +139,7 @@ function mergePicked() {
               class="btn small primary"
               @click="mergePicked"
             >
-              Объединить синонимы
+              Объединить в синонимы
             </button>
             <button type="button" class="btn small" @click="picked = []">
               Сбросить
@@ -173,10 +173,10 @@ function mergePicked() {
       <Words
         v-else-if="view.phase === 'reveal' || view.phase === 'scored'"
         :teams="game.teams"
-        :participants="game.participants"
         :words="view.words ?? []"
+        :base="view.basePoints"
+        :common="view.common"
         :scores="view.scores"
-        :gains="view.lastRoundGains"
         :show-gains="view.phase === 'scored'"
       />
     </template>

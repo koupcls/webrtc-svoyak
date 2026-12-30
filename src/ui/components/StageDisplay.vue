@@ -5,11 +5,16 @@ import Board from './Board.vue'
 import CategoriesBoard from './CategoriesBoard.vue'
 import InfoScreen from './InfoScreen.vue'
 import ScoreBurst from './ScoreBurst.vue'
+import ChooserRoulette from './ChooserRoulette.vue'
+import { useDraw } from '../composables/draw'
 import MediaBlocks from './MediaBlocks.vue'
 import WaitStatus from './WaitStatus.vue'
 import Words from './Words.vue'
 
 const props = defineProps<{
+  /** Set on a phone: the player's own team. */
+  teamId?: string
+  
   game: GameView
   view: any
   resolve: (src: string) => string | undefined
@@ -25,6 +30,7 @@ const scene = computed(() => {
   if (type.value === 'associations') return `${props.view.roundId}:${phase === 'scored' ? 'reveal' : phase}`
   return phase
 })
+const draw = useDraw(() => props.game.stage?.id, () => props.view.draw)
 const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name ?? ''
 </script>
 
@@ -35,12 +41,15 @@ const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name
       <!-- Свояк -->
       <template v-if="type === 'svoyak'">
         <template v-if="view.phase === 'board'">
-          <p v-if="chooser" class="chooser-banner">Выбирает {{ chooser }}</p>
-          <Board :board="view.board" />
+          <ChooserRoulette v-if="draw.rolling.value" :candidates="view.draw" :winner="view.chooserId" :participants="game.participants" @done="draw.finish" />
+          <template v-else>
+            <p v-if="chooser" class="chooser-banner">Выбирает {{ chooser }}</p>
+            <Board :board="view.board" />
+          </template>
         </template>
         <article v-else-if="view.current" class="card question" :class="view.phase">
           <p class="muted">Вопрос за {{ view.current.price }}</p>
-          <MediaBlocks :blocks="view.current.question" :resolve="resolve" />
+          <MediaBlocks :blocks="view.current.question" :resolve="resolve" :reading="view.reading" />
           <p v-if="view.answeringTeamId" class="turn">Отвечает {{ teamName(view.answeringTeamId) }}</p>
           <div v-if="view.phase === 'reveal' && view.current.answer" class="answer">
             <h3>Ответ</h3>
@@ -100,10 +109,11 @@ const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name
 
           <Words
             :teams="game.teams"
-            :participants="game.participants"
             :words="view.words ?? []"
+            :base="view.basePoints"
+            :common="view.common"
+            :own-team-id="teamId"
             :scores="view.scores"
-            :gains="view.lastRoundGains"
             :show-gains="view.phase === 'scored'"
           />
         </section>

@@ -59,10 +59,10 @@ export class FinaleStage extends InfoStage {
 
   constructor(raw: Raw) {
     super({ id: 'finale', type: 'finale', title: text(raw.title, 'finale.title', 'Итоги'), description: '' })
-    this.options = { text: text(raw.text, 'finale.text', ''), topCount: integer(raw.topCount, 'finale.topCount', 10) }
+    this.options = { text: text(raw.text, 'finale.text', '') }
   }
 
   view(_state: InfoState, _audience: unknown, ctx: StageContext) {
-    return { title: this.info.title, text: this.options.text, top: ctx.standings.slice(0, this.options.topCount) }
+    return { title: this.info.title, text: this.options.text, top: ctx.standings }
   }
 }

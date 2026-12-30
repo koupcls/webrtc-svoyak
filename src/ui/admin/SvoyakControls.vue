@@ -32,7 +32,7 @@ const participantNick = (id: string) =>
 <template>
   <div class="svoyak-host">
     <section v-if="view.phase === 'board'" class="card chooser">
-      <h3>{{ view.chooserId ? `Выбирает ${participantNick(view.chooserId)}` : 'Кто выбирает вопрос' }}</h3>
+      <h3>Кто выбирает вопрос</h3>
       <div class="chooser-list">
         <button v-for="p in choosers" :key="p.id" type="button" class="chooser-option" :class="{ active: view.chooserId === p.id }"
           :aria-pressed="view.chooserId === p.id" @click="setChooser(view.chooserId === p.id ? null : p.id)">
@@ -83,14 +83,14 @@ const participantNick = (id: string) =>
               class="btn good big"
               @click="send({ type: 'judge', correct: true })"
             >
-              <Check :size="20" />Верно, +{{ view.current.price }}
+              <Check :size="20" />Верно
             </button>
             <button
               type="button"
               class="btn danger big"
               @click="send({ type: 'judge', correct: false })"
             >
-              <X :size="20" />Неверно, −{{ view.current.price }}
+              <X :size="20" />Неверно
             </button>
           </div>
         </div>
@@ -106,7 +106,9 @@ const participantNick = (id: string) =>
             Открыть кнопки игрокам
           </button>
 
-          <div v-else-if="view.phase === 'buzzing'" class="buzzing-banner">
+          <p v-if="view.phase === 'question' && view.autoOpen" class="buzzing-banner">Кнопки откроются сами через пару секунд</p>
+
+          <div v-if="view.phase === 'buzzing'" class="buzzing-banner">
             Кнопки открыты — ждём нажатия…
           </div>
 
@@ -162,7 +164,6 @@ const participantNick = (id: string) =>
     <section class="card stage-scores-card">
       <div class="row between">
         <span class="section-tag">Очки этапа</span>
-        <span class="muted">Шаг: ±{{ stepDelta }}</span>
       </div>
 
       <div class="team-scores-grid">

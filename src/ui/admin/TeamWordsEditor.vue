@@ -2,6 +2,8 @@
 import { Minus, Plus, RotateCcw, Unlink, X } from '@lucide/vue'
 import { reactive, ref } from 'vue'
 import Avatar from '../components/Avatar.vue'
+import NumberField from '../components/NumberField.vue'
+import { groupColor } from '../composables/reveal'
 
 const props = defineProps<{
   team: { id: string; name: string; memberIds: string[] }
@@ -86,6 +88,7 @@ function submitNew() {
           grouped: Boolean(w.group),
           selected: pickedIds.includes(w.id),
         }"
+        :style="{ '--gc': groupColor(w.groupNo) }"
       >
         <input
           type="checkbox"
@@ -110,22 +113,17 @@ function submitNew() {
             type="button"
             class="btn small pts-step"
             :disabled="w.rejected"
-            @click="emit('setPoints', w.id, (w.points ?? 0) - 1)"
+            @click="emit('setPoints', w.id, (w.points ?? 0) - 10)"
           >
             <Minus :size="14" />
           </button>
-          <input
-            type="number"
-            class="pts-input"
-            :value="w.rejected ? 0 : (w.points ?? 0)"
-            :disabled="w.rejected"
-            @change="emit('setPoints', w.id, Number(($event.target as HTMLInputElement).value))"
-          />
+          <NumberField class="pts-input" label="Очки за слово" :value="w.rejected ? 0 : (w.points ?? 0)" :disabled="w.rejected"
+            :min="0" @commit="(points) => emit('setPoints', w.id, points)" />
           <button
             type="button"
             class="btn small pts-step"
             :disabled="w.rejected"
-            @click="emit('setPoints', w.id, (w.points ?? 0) + 1)"
+            @click="emit('setPoints', w.id, (w.points ?? 0) + 10)"
           >
             <Plus :size="14" />
           </button>
@@ -136,7 +134,8 @@ function submitNew() {
             v-if="w.group"
             type="button"
             class="btn small icon-btn"
-            title="Разъединить"
+            title="Убрать из группы синонимов"
+            aria-label="Убрать из группы синонимов"
             @click="emit('unmerge', w.id)"
           >
             <Unlink :size="14" />

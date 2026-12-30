@@ -20,6 +20,13 @@
   --sky: #69a9cc;
   --butter-wash: #fdf0c8;
   --muted: #bdb7dc;
+  /* Synonym group colours. */
+  --g0: #8b5cf6;
+  --g1: #0e93a8;
+  --g2: #d9468f;
+  --g3: #3f6fd8;
+  --g4: #c26a12;
+  --g5: #6b8f1f;
   --radius: 18px;
   --body: 'Nunito', system-ui, sans-serif;
   --display: 'Dela Gothic One', 'Nunito', system-ui, sans-serif;

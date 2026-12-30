@@ -23,7 +23,6 @@
       "type": "associations",
       "title": "Ассоциации: Праздничный стол и уют",
       "description": "Пишем самые популярные новогодние ассоциации",
-      "maxPoints": 3,
       "rounds": [
         {
           "prompt": "Блюда и напитки на новогоднем столе",
@@ -43,7 +42,7 @@
       ]
     },
     {
-      "type": "svoyak",
+      "type": "svoyak", "chooserMode": "auto", "textAnimation": "fill",
       "title": "Новогодний свояк",
       "description": "Отвечаем на зимние и праздничные вопросы",
       "keepTeamsAfter": true,
@@ -375,7 +374,6 @@
       "type": "associations",
       "title": "Ассоциации: Зимние забавы и чудеса",
       "description": "Финальный раунд на совпадение мыслей",
-      "maxPoints": 3,
       "rounds": [
         {
           "prompt": "Зимние развлечения и спорт",

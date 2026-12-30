@@ -17,7 +17,10 @@ export class GameSession {
   private readonly registry: StageRegistry
   private readonly clock: Clock
 
-  constructor(registry: StageRegistry, clock: Clock, state: SessionState = initialState()) {
+  private readonly random: () => number
+
+  constructor(registry: StageRegistry, clock: Clock, state: SessionState = initialState(), random: () => number = Math.random) {
+    this.random = random
     this.registry = registry
     this.clock = clock
     this.state = state
@@ -56,6 +59,14 @@ export class GameSession {
     ensure(this.state.phase === 'ready', 'Настройка не подтверждена')
     ensure(this.roster.participants.length > 0, 'Нет участников')
     this.enter(0)
+  }
+
+  /** After the winners are shown: set up another game with the same people. */
+  returnToLobby(): void {
+    const over = this.state.phase === 'finished' || this.state.phase === 'playing'
+    ensure(over && this.currentStage?.info.type === 'finale', 'Игра ещё не закончена')
+    const { config, roster } = this.state
+    this.state = { ...initialState(), config, roster }
   }
 
   // ----- roster -----
@@ -221,6 +232,7 @@ export class GameSession {
     const stages = this.program?.items.filter((s) => s.scoring) ?? []
     return {
       now: this.clock.now(),
+      random: this.random,
       teams: roster.teams,
       participants: roster.participants,
       standings: rank(roster.participants, this.state.ledger),

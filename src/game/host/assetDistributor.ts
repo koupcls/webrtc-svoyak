@@ -29,6 +29,10 @@ export class AssetDistributor {
     return assetIds.filter((id) => done?.has(id)).length / assetIds.length
   }
 
+  reset(): void {
+    this.delivered.clear()
+  }
+
   forget(userId: string): void {
     this.delivered.delete(userId)
   }

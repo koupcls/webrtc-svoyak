@@ -78,6 +78,12 @@ export class HostController {
     })
   }
 
+  newGame(): void {
+    // A new config may reuse file names, so everything is sent again.
+    this.distributor.reset()
+    this.execute((session) => session.returnToLobby())
+  }
+
   startGame(ignoreLoading = false): void {
     const ready = this.screens().every((s) => this.distributor.progress(s.id, this.deps.session.allAssets()) === 1)
     ensure(ignoreLoading || ready, 'Экран ещё загружает файлы')
@@ -90,6 +96,8 @@ export class HostController {
       const { session, transport } = this.deps
       // A device that has just subscribed asks for the current state.
       if (object(command, 'command').type === 'sync') {
+        // The device may have reloaded, so its files are sent again.
+        this.distributor.forget(userId)
         transport.sendAvatars(this.avatars, userId)
         this.sync()
         return { ok: true }

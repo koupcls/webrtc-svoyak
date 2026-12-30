@@ -31,10 +31,12 @@
 .member-popover { display: flex; flex-direction: column; gap: 10px; padding: 10px; border-radius: 12px; background: var(--paper-deep); }
 .score-controls { display: flex; flex-direction: column; gap: 6px; }
 .popover-label { font-size: 0.8rem; font-weight: 800; }
-.score-editor-row { display: flex; gap: 4px; align-items: center; }
-.score-editor-row .btn { padding-inline: 7px; }
-.score-editor-row input.score-input { flex: 1; width: 100%; padding-inline: 2px; min-height: 36px; }
-.popover-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.score-editor-row { display: grid; grid-template-columns: 1fr 1fr 1.4fr 1fr 1fr; gap: 5px; align-items: start; }
+.score-editor-row .btn { min-width: 0; padding-inline: 0; margin: 0 0 3px; }
+.score-editor-row input { width: 100%; min-height: 34px; padding-inline: 2px; }
+.popover-actions { display: flex; flex-wrap: nowrap; gap: 8px; justify-content: space-between; align-items: center; }
+.popover-actions .btn { margin: 0 0 3px; }
+.popover-actions .spacer { flex: 1; }
 
 .stage-row { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; background: #fff; border-radius: 14px; padding: 8px 10px; }
 .stage-row > b { flex-basis: 180px; }
@@ -82,13 +84,13 @@
 .round-subtotal, .words-counter { font-weight: 800; color: var(--leaf-edge); }
 .words-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .word-item { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; padding: 6px; border-radius: 12px; background: #fff; }
-.word-item.grouped { background: var(--butter-wash); }
+.word-item.grouped { background: color-mix(in srgb, var(--gc) 16%, #fff); box-shadow: inset 5px 0 0 var(--gc); padding-left: 11px; }
 .word-item.rejected { background: var(--brick-wash); text-decoration: line-through; }
 .word-item.selected { box-shadow: inset 0 0 0 2px var(--sun-edge); }
 .word-item input.word-edit-input { flex: 1 1 110px; min-height: 34px; padding: 3px 8px; }
 .word-points-box, .word-actions, .add-word-form { display: flex; align-items: center; gap: 4px; }
 .word-item .btn.icon, .word-points-box .btn { width: 30px; min-width: 30px; min-height: 30px; margin: 0 0 3px; padding: 0; }
-.word-points-box input.pts-input { width: 46px; min-height: 30px; padding: 0; appearance: textfield; }
+.word-points-box .pts-input input { width: 52px; min-height: 30px; padding: 0; }
 .add-word-form .btn { margin: 0 0 3px; }
 
 .awards-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
@@ -99,7 +101,7 @@
 .award-player-meta { display: flex; flex-direction: column; }
 .award-balance { font-size: 0.8rem; color: var(--ink-soft); }
 .award-controls { display: flex; align-items: center; gap: 6px; }
-.award-controls input.award-input { width: 80px; appearance: textfield; }
+.award-controls .award-input input { width: 90px; }
 
 @media (max-width: 860px) {
   .layout { display: block; }
@@ -111,3 +113,28 @@
   .side.open { transform: none; visibility: visible; }
   .side-close { display: inline-flex; }
 }
+
+.stage-item { display: flex; flex-direction: column; gap: 10px; background: #fff; border-radius: 14px; padding: 8px 10px; }
+.stage-item > .stage-row { padding: 0; background: none; }
+.settings { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 12px; align-items: start; padding-top: 10px; border-top: 1px solid var(--line); }
+.settings small { font-weight: 500; }
+select { min-height: 44px; padding: 8px 10px; border: 2px solid var(--line); border-radius: 13px; background: #fff; color: var(--ink); font: 700 1rem var(--body); }
+
+.number-field { display: inline-flex; flex-direction: column; align-items: stretch; gap: 4px; min-width: 0; }
+.number-field input { text-align: center; }
+.number-field small { font-size: 0.7rem; color: var(--ink-soft); text-align: center; }
+.screen-card { display: flex; align-items: center; gap: 10px; background: #fff; border-radius: 16px; padding: 8px 10px; border: 2px solid var(--sky); }
+.screen-card.empty { border-style: dashed; color: var(--ink-soft); font-size: 0.9rem; }
+.file-drop { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 18px 12px; border: 3px dashed var(--edge); border-radius: 16px; background: #fff; color: var(--ink); text-align: center; font-weight: 800; cursor: pointer; transition: border-color 150ms, background 150ms, transform 200ms var(--spring); }
+.file-drop:hover, .file-drop.over, .file-drop:focus-within { border-color: var(--sun-edge); background: var(--butter-wash); }
+.file-drop.over { transform: scale(1.02); }
+.file-drop small { font-weight: 500; color: var(--ink-soft); }
+.file-drop input { position: absolute; width: 1px; height: 1px; opacity: 0; }
+.file-drop.small { flex-direction: row; justify-content: center; padding: 6px 12px; border-width: 2px; font-size: 0.85rem; }
+.missing { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.missing li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.tags { display: flex; flex-wrap: wrap; gap: 6px; }
+.tag { display: inline-flex; padding: 2px 10px; border-radius: 99px; border: 2px solid var(--line); background: #fff; color: var(--ink-soft); font: 700 0.78rem var(--body); }
+button.tag { cursor: pointer; padding: 6px 12px; }
+.tag.active { border-color: var(--sun-edge); background: var(--butter-wash); color: var(--ink); }
+.warning { flex-basis: 100%; color: var(--brick-edge); font-size: 0.85rem; font-weight: 700; }

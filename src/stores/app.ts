@@ -6,6 +6,8 @@ import { useBeaconActions } from "@/network/beaconActions"
 
 const TIMEOUT_MILLIS = 10000
 
+export const LAST_ROOM_KEY = 'lastRoomId'
+
 interface AppState {
     room: RoleRoom | null,
     beaconRoom: Room | null,
@@ -40,9 +42,7 @@ export const useAppStore = defineStore('app', {
     getters: {
         inviteLink(): string {
             if (!this.roomId) return ""
-            const url = new URL(window.location.origin + window.location.pathname)
-            url.searchParams.set("room", this.roomId)
-            return url.toString()
+            return `${window.location.origin}${window.location.pathname}#/room/${encodeURIComponent(this.roomId)}`
         },
     },
 
@@ -226,6 +226,8 @@ export const useAppStore = defineStore('app', {
                 this.roomCode = ""
 
                 useRoomStore().reset()
+                // Left on purpose: do not reconnect after a reload
+                localStorage.removeItem(LAST_ROOM_KEY)
             }
         },
 
