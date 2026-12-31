@@ -1,4 +1,7 @@
+import { normalize } from '../../domain/text'
 import type { TeamId } from '../../domain/types'
+
+export { normalize }
 
 export interface Word {
   id: string
@@ -10,9 +13,6 @@ export interface Word {
   /** Manual override set by the admin during scoring/review. */
   customPoints?: number
 }
-
-export const normalize = (text: string): string =>
-  text.toLowerCase().replaceAll('ё', 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()
 
 /** Words with the same key count as one answer: same text, or one synonym group. */
 export function clusterKeys(words: Word[]): (word: Word) => string {

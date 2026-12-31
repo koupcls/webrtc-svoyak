@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import type { GameView } from '@/game/protocol'
 import Board from './Board.vue'
+import DrawingScreen from './DrawingScreen.vue'
 import CategoriesBoard from './CategoriesBoard.vue'
 import InfoScreen from './InfoScreen.vue'
 import ScoreBurst from './ScoreBurst.vue'
@@ -26,7 +27,7 @@ const chooser = computed(() => props.game.participants.find((p) => p.id === prop
 /** Parts of one scene share a key, so they are not re-animated on every step. */
 const scene = computed(() => {
   const { phase } = props.view
-  if (type.value === 'svoyak') return phase === 'board' ? 'board' : `${props.view.current?.id}`
+  if (type.value === 'svoyak') return phase === 'board' || phase === 'picking' ? 'board' : `${props.view.current?.id}`
   if (type.value === 'associations') return `${props.view.roundId}:${phase}`
   return phase
 })
@@ -40,16 +41,18 @@ const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name
     <div :key="`${game.stage?.id}:${scene}`" class="stage">
       <!-- Свояк -->
       <template v-if="type === 'svoyak'">
-        <template v-if="view.phase === 'board'">
+        <template v-if="view.phase === 'board' || view.phase === 'picking'">
           <ChooserRoulette v-if="draw.rolling.value" :candidates="view.draw" :winner="view.chooserId" :participants="game.participants" @done="draw.finish" />
           <template v-else>
-            <p v-if="chooser" class="chooser-banner">Выбирает {{ chooser }}</p>
-            <Board :board="view.board" />
+            <p v-if="view.phase === 'picking'" class="chooser-banner">{{ view.current.category }} за {{ view.current.price }}</p>
+            <p v-else-if="chooser" class="chooser-banner">Выбирает {{ chooser }}</p>
+            <Board :board="view.board" :picked="view.phase === 'picking' ? view.current.id : null" />
           </template>
         </template>
         <article v-else-if="view.current" class="card question" :class="view.phase">
-          <p class="muted">Вопрос за {{ view.current.price }}</p>
+          <p class="question-category">{{ view.current.category }} <span>за {{ view.current.price }}</span></p>
           <MediaBlocks :blocks="view.current.question" :resolve="resolve" :reading="view.reading" />
+          <p v-if="view.phase === 'buzzing' && !view.manualMode" class="signal">Отвечайте!</p>
           <p v-if="view.answeringTeamId" class="turn">Отвечает {{ teamName(view.answeringTeamId) }}</p>
           <div v-if="view.phase === 'reveal' && view.current.answer?.length" class="answer">
             <h3>Ответ</h3>
@@ -69,7 +72,6 @@ const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name
 
         <!-- Шаг 2а: Отсчёт перед стартом ввода -->
         <section v-else-if="view.phase === 'countdown'" class="assoc-countdown">
-          <span class="section-tag">Категория</span>
           <h1>{{ view.prompt }}</h1>
           <p class="muted">Приготовьтесь вводить слова ({{ view.wordsCount }} шт.)</p>
           <p :key="seconds ?? 0" class="countdown">{{ seconds ?? 3 }}</p>
@@ -77,7 +79,6 @@ const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name
 
         <!-- Шаг 2б: Идёт ввод слов (для экрана) -->
         <template v-else-if="view.phase === 'writing'">
-          <span class="section-tag">Категория</span>
           <h1>{{ view.prompt }}</h1>
           <p class="timer" :class="{ urgent: (seconds ?? 99) <= 10 }">{{ seconds }}</p>
           <div class="submitted-grid">
@@ -116,6 +117,8 @@ const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name
           />
         </section>
       </template>
+
+      <DrawingScreen v-else-if="type === 'drawing'" :view="view" :participants="game.participants" :seconds="seconds" />
 
       <!-- Заставки и итоги -->
       <InfoScreen v-else :type="type" :view="view" :game="game" />

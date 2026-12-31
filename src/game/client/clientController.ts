@@ -79,6 +79,11 @@ export class ClientController {
     return this.transport.onPlay(handler)
   }
 
+  /** Any stage command of a player. */
+  act(command: object): Promise<Reply> {
+    return this.send(command)
+  }
+
   buzz(): Promise<Reply> {
     const questionId = (this.stageView as TimedView | null)?.current?.id
     return this.send({ type: 'buzz', questionId, reactionMs: Date.now() - this.buzzerSeen.at })

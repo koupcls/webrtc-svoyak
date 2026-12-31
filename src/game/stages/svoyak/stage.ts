@@ -15,6 +15,8 @@ interface Options {
   textAnimation: 'none' | 'fill' | 'type'
   /** Characters per second. */
   readSpeed: number
+  pickMs: number
+  cooldownMs: number
 }
 
 export type Reading = { mode: 'fill' | 'type'; durationMs: number; elapsedMs: number; running: boolean }
@@ -30,6 +32,8 @@ const SETTINGS: SettingField[] = [
     options: [{ value: 'none', label: 'Сразу целиком' }, { value: 'fill', label: 'Закрашивается по мере чтения' }, { value: 'type', label: 'Появляется постепенно' }],
   },
   { key: 'readSpeed', label: 'Скорость чтения, знаков в секунду', kind: 'number', default: 18, min: 5, max: 60 },
+  { key: 'pickSec', label: 'Анимация выбора вопроса, секунд (0 — без неё)', kind: 'number', default: 4, min: 0, max: 8 },
+  { key: 'cooldownSec', label: 'Перезарядка кнопки после нажатия, секунд', kind: 'number', default: 2, min: 1, max: 10 },
   { key: 'manualMode', label: 'Без кнопок на телефонах', kind: 'toggle', default: false },
 ]
 
@@ -65,6 +69,8 @@ export class SvoyakStage implements Stage<SvoyakState> {
       chooserMode: oneOf(raw.chooserMode, ['admin', 'auto'], 'chooserMode', 'admin'),
       textAnimation: oneOf(raw.textAnimation, ['none', 'fill', 'type'], 'textAnimation', 'none'),
       readSpeed: Math.max(1, integer(raw.readSpeed, 'readSpeed', 18)),
+      pickMs: integer(raw.pickSec, 'pickSec', 4) * 1000,
+      cooldownMs: integer(raw.cooldownSec, 'cooldownSec', 2) * 1000,
     }
     this.categories = parseCategories(raw.categories)
     this.questions = new Map(this.categories.flatMap((c) => c.questions).map((q) => [q.id, q]))
@@ -74,7 +80,7 @@ export class SvoyakStage implements Stage<SvoyakState> {
     const candidates = this.candidates(ctx)
     const first = this.options.chooserMode === 'auto' ? candidates[Math.floor(ctx.random() * candidates.length)] : undefined
     return {
-      answeringPlayerId: null, openAt: null, readMs: 0, readingSince: null, draw: Boolean(first),
+      answeringPlayerId: null, openAt: null, pickUntil: null, penalties: {}, readMs: 0, readingSince: null, draw: Boolean(first),
       phase: 'board', currentId: null, chooserId: first ?? null, playedIds: [], lockedTeamIds: [], answeringTeamId: null,
       buzzes: [], buzzerRound: 0, buzzerOpenedAt: 0, decideAt: null, scores: {}, previous: null,
     }
@@ -94,6 +100,7 @@ export class SvoyakStage implements Stage<SvoyakState> {
   }
 
   tick(state: SvoyakState, ctx: StageContext): SvoyakState {
+    if (state.phase === 'picking') return ctx.now >= state.pickUntil! ? this.openQuestion(state, ctx) : state
     if (state.phase === 'question' && state.openAt !== null && ctx.now >= state.openAt) return this.openBuzzer(state, ctx.now)
     if (state.phase !== 'buzzing' || state.decideAt === null || ctx.now < state.decideAt) return state
     const fastest = [...state.buzzes].sort((a, b) => a.reactionMs - b.reactionMs)[0]
@@ -121,9 +128,12 @@ export class SvoyakStage implements Stage<SvoyakState> {
       current: question && {
         id: question.id,
         price: question.price,
-        question: shown?.question ?? question.question,
+        category: this.categories[Number(question.id.split(':')[0])]!.name,
+        // Nothing leaks while the chosen tile is still being shown.
+        question: state.phase === 'picking' && !isAdmin ? [] : (shown?.question ?? question.question),
         answer: shown?.answer ?? (isAdmin ? question.answer : null),
       },
+      cooldownMs: this.options.cooldownMs,
       answeringTeamId: state.answeringTeamId,
       lockedTeamIds: state.lockedTeamIds,
       buzzerRound: state.buzzerRound,
@@ -136,7 +146,7 @@ export class SvoyakStage implements Stage<SvoyakState> {
   assets = () => [...this.questions.values()].flatMap((q) => assetsOf([...q.question, ...q.answer]))
 
   visibleAssets(state: SvoyakState): string[] {
-    if (!state.currentId || state.phase === 'board') return []
+    if (!state.currentId || state.phase === 'board' || state.phase === 'picking') return []
     const { question, answer } = this.question(state.currentId)
     return assetsOf(state.phase === 'reveal' ? [...question, ...answer] : question)
   }
@@ -146,20 +156,20 @@ export class SvoyakStage implements Stage<SvoyakState> {
       ensure(s.phase === 'board', 'Вопрос уже открыт')
       this.question(questionId)
       ensure(!s.playedIds.includes(questionId), 'Вопрос уже сыгран')
-      const auto = this.options.chooserMode === 'auto'
-      return {
+      const picked: SvoyakState = {
         ...s,
-        phase: 'question',
         currentId: questionId,
-        chooserId: auto ? s.chooserId : null,
+        chooserId: this.options.chooserMode === 'auto' ? s.chooserId : null,
         draw: false,
         lockedTeamIds: [],
         previous: null,
         readMs: 0,
-        readingSince: ctx.now,
-        // A random pause, so nobody can learn the rhythm.
-        openAt: auto && !this.options.manualMode ? ctx.now + 2000 + Math.floor(ctx.random() * 1000) : null,
+        readingSince: null,
+        openAt: null,
+        penalties: {},
       }
+      if (!this.options.pickMs) return this.openQuestion(picked, ctx)
+      return { ...picked, phase: 'picking', pickUntil: ctx.now + this.options.pickMs }
     },
     setChooser: (s, { participantId }, ctx) => {
       ensure(s.phase === 'board', 'Выбор доступен только на доске')
@@ -209,9 +219,26 @@ export class SvoyakStage implements Stage<SvoyakState> {
     finish: (s) => ({ ...s, phase: 'done' }),
   }
 
+  private openQuestion(s: SvoyakState, ctx: StageContext): SvoyakState {
+    const auto = this.options.chooserMode === 'auto' && !this.options.manualMode
+    return {
+      ...s,
+      phase: 'question',
+      pickUntil: null,
+      readingSince: ctx.now,
+      // A random pause, so nobody can learn the rhythm.
+      openAt: auto ? ctx.now + 2000 + Math.floor(ctx.random() * 1000) : null,
+    }
+  }
+
   private buzz(s: SvoyakState, c: Extract<SvoyakCommand, { type: 'buzz' }>, actor: Actor, ctx: StageContext): SvoyakState {
     ensure(actor.kind === 'player' && !this.options.manualMode, 'Кнопка недоступна')
-    ensure(s.phase === 'buzzing' && c.questionId === s.currentId, 'Кнопка закрыта')
+    ensure((s.phase === 'buzzing' || s.phase === 'question') && c.questionId === s.currentId, 'Кнопка закрыта')
+    // Pressing before the signal is allowed but costs a recharge.
+    if (s.phase === 'question') {
+      return { ...s, penalties: { ...s.penalties, [actor.participantId]: ctx.now + this.options.cooldownMs } }
+    }
+    ensure((s.penalties?.[actor.participantId] ?? 0) <= ctx.now, 'Кнопка ещё заряжается')
     ensure(c.reactionMs >= 0 && c.reactionMs <= ctx.now - s.buzzerOpenedAt + 50, 'Неверное время реакции')
     this.ensureCanAnswer(s, actor.teamId, ctx)
     ensure(!s.buzzes.some((b) => b.teamId === actor.teamId), 'Команда уже нажала')
@@ -258,7 +285,7 @@ export class SvoyakStage implements Stage<SvoyakState> {
 
   private reading(s: SvoyakState, now: number): Reading | null {
     const mode = this.options.textAnimation
-    if (mode === 'none' || !s.currentId || s.phase === 'reveal') return null
+    if (mode === 'none' || !s.currentId || s.phase === 'reveal' || s.phase === 'picking') return null
     const length = this.question(s.currentId).question.reduce((sum, b) => sum + (b.type === 'text' ? b.value.length : 0), 0)
     return {
       mode,

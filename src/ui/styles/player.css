@@ -42,3 +42,9 @@
 .dot { width: 14px; height: 14px; border-radius: 4px; background: var(--brick); animation: hop 900ms ease-in-out infinite; }
 .dot:nth-child(2) { background: var(--sun); animation-delay: 120ms; }
 .dot:nth-child(3) { background: var(--leaf); animation-delay: 240ms; }
+
+/* The button visibly fills back up while it recharges. */
+.buzzer.cooling { position: relative; overflow: hidden; }
+.buzzer.cooling:disabled { --face: #6d668f; --lip: #4b4570; color: #fff; }
+.buzzer.cooling::after { content: ''; position: absolute; inset: auto 0 0; background: rgb(255 255 255 / 28%); animation: recharge var(--cool) linear both; }
+@keyframes recharge { from { height: 0; } to { height: 100%; } }

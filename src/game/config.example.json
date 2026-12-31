@@ -9,14 +9,12 @@
   },
   "intermission": {
     "title": "Промежуточный итог",
-    "topCount": 50,
     "showAwards": true,
     "showNextStage": true
   },
   "finale": {
     "title": "Победители",
-    "text": "Спасибо за игру! Счастливого Нового года!",
-    "topCount": 50
+    "text": "Спасибо за игру! Счастливого Нового года!"
   },
   "stages": [
     {
@@ -42,7 +40,9 @@
       ]
     },
     {
-      "type": "svoyak", "chooserMode": "auto", "textAnimation": "fill",
+      "type": "svoyak",
+      "chooserMode": "auto",
+      "textAnimation": "fill",
       "title": "Новогодний свояк",
       "description": "Отвечаем на зимние и праздничные вопросы",
       "keepTeamsAfter": true,
@@ -389,6 +389,31 @@
           "prompt": "Персонажи новогодних сказок и мультфильмов",
           "wordsCount": 5,
           "timeSec": 45
+        }
+      ]
+    },
+    {
+      "type": "drawing",
+      "title": "Художник",
+      "description": "Рисуем и угадываем",
+      "rounds": [
+        {
+          "theme": "Новый год",
+          "difficulty": "medium",
+          "words": [
+            "Снеговик",
+            "Елка",
+            "Мандарин",
+            "Санки",
+            "Снежинка",
+            "Подарок",
+            "Бенгальский огонь",
+            "Дед Мороз",
+            "Гирлянда",
+            "Хлопушка",
+            "Варежки",
+            "Оливье"
+          ]
         }
       ]
     }

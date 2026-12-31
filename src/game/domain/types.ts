@@ -29,7 +29,7 @@ export type Actor =
 
 export type Audience =
   | { kind: 'public' }
-  | { kind: 'team'; teamId: TeamId }
+  | { kind: 'team'; teamId: TeamId; participantId?: ParticipantId }
   | { kind: 'admin' }
 
 export class GameError extends Error {}

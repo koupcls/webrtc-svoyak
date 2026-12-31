@@ -2,6 +2,7 @@
 import { computed, ref } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useHostStore } from '@/stores/host'
+import DrawingControls from '../admin/DrawingControls.vue'
 import AssociationsControls from '../admin/AssociationsControls.vue'
 import People from '../admin/People.vue'
 import Setup from '../admin/Setup.vue'
@@ -141,6 +142,7 @@ async function closeGame() {
         </button>
       </section>
 
+      <DrawingControls v-else-if="view && type === 'drawing'" :game="game" :view="view" />
       <SvoyakControls v-else-if="view && type === 'svoyak'" :game="game" :view="view" />
       <AssociationsControls v-else-if="view && type === 'associations'" :game="game" :view="view" />
       <template v-else-if="view && type">

@@ -155,7 +155,7 @@ export class HostController {
       if (player.kind !== 'online' || !player.connected) continue
       const actor = session.playerActor(player.id)
       if (actor.kind !== 'player') continue
-      const { stage, stageView } = session.view({ kind: 'team', teamId: actor.teamId })
+      const { stage, stageView } = session.view({ kind: 'team', teamId: actor.teamId, participantId: player.id })
       if (stage && stageView) transport.sendPrivate(player.id, { stageId: stage.id, view: stageView })
     }
   }

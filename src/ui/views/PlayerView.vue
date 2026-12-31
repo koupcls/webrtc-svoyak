@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onUnmounted, ref, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useClientStore } from '@/stores/client'
 import { useUserStore } from '@/stores/user'
@@ -13,6 +13,7 @@ import ChooserRoulette from '../components/ChooserRoulette.vue'
 import { LOBBY_GAME } from '@/game/lobby/rocket'
 import LobbyPad from '../components/LobbyPad.vue'
 import { useDraw } from '../composables/draw'
+import DrawingPlayer from '../components/DrawingPlayer.vue'
 import MediaBlocks from '../components/MediaBlocks.vue'
 import StageDisplay from '../components/StageDisplay.vue'
 import WaitStatus from '../components/WaitStatus.vue'
@@ -20,7 +21,7 @@ import { useSecondsLeft } from '../composables/deadline'
 import { urlOf } from '../composables/files'
 import { useGameSounds } from '../composables/gameSounds'
 import { play } from '../composables/sound'
-import { attempt } from '../composables/toast'
+import { attempt, notify } from '../composables/toast'
 
 const app = useAppStore()
 const user = useUserStore()
@@ -66,7 +67,7 @@ const stageTitle = computed(() => state.value?.stage?.title || 'Игровой �
 
 const canBuzz = computed(
   () =>
-    view.value?.phase === 'buzzing' &&
+    (['question', 'buzzing'].includes(view.value?.phase) || view.value?.phase === 'question') &&
     !view.value.lockedTeamIds.includes(team.value?.id)
 )
 
@@ -78,11 +79,31 @@ const screens = computed(() => Object.keys(state.value?.loading ?? {}))
 const draw = useDraw(() => state.value?.stage?.id, () => view.value?.draw)
 watch(() => state.value?.phase, (phase) => phase === 'lobby' && draw.reset())
 
+/** After every press the button has to recharge, so it cannot be hammered. */
+const cooling = ref(false)
+const early = ref(false)
+let recharge: ReturnType<typeof setTimeout>
+
 async function buzz() {
-  buzzed.value = buzzKey.value
+  const signalled = view.value.phase === 'buzzing'
+  early.value = !signalled
+  cooling.value = true
+  clearTimeout(recharge)
+  recharge = setTimeout(() => (cooling.value = early.value = false), view.value.cooldownMs)
   navigator.vibrate?.(60)
-  play('buzz')
+  play(signalled ? 'buzz' : 'wrong')
+  if (signalled) buzzed.value = buzzKey.value
   if (!(await attempt(() => store.client!.buzz()))) buzzed.value = ''
+}
+onUnmounted(() => clearTimeout(recharge))
+
+/** The nickname can be changed while the game has not started. */
+const nickDraft = ref(user.nick)
+function saveNick() {
+  const nick = nickDraft.value.trim()
+  if (!nick) return
+  user.setNick(nick)
+  notify('Никнейм изменён')
 }
 async function add(text: string) {
   if (await attempt(() => store.client!.addWord(text))) play('pop')
@@ -172,6 +193,7 @@ const confirmingLeave = ref(false)
         subtitle="Ведущий настраивает этап. Скоро начнём!"
       />
 
+
       <p
         v-else-if="state.phase === 'countdown'"
         :key="seconds ?? 0"
@@ -186,6 +208,8 @@ const confirmingLeave = ref(false)
         subtitle="Считаем баллы и обновляем таблицу лидеров…"
       />
 
+      <DrawingPlayer v-else-if="view && type === 'drawing'" :view="view" :me="app.userId" :participants="state.participants" :seconds="seconds" />
+
       <ChooserRoulette v-else-if="view && draw.rolling.value" :candidates="view.draw" :winner="view.chooserId" :participants="state.participants" @done="draw.finish" />
 
       <template v-else-if="view && canPick">
@@ -193,8 +217,15 @@ const confirmingLeave = ref(false)
         <Board :board="view.board" pickable @pick="(id) => attempt(() => store.client!.pick(id))" />
       </template>
 
+      <div v-else-if="view && view.phase === 'picking'" class="wait-card picking-card">
+        <p class="muted">Открывается вопрос</p>
+        <h1>{{ view.current.category }}</h1>
+        <p class="price-badge">за {{ view.current.price }}</p>
+      </div>
+
       <template v-else-if="view && type === 'svoyak' && view.phase !== 'board'">
         <article v-if="view.current" class="card question">
+          <p class="question-category">{{ view.current.category }} <span>за {{ view.current.price }}</span></p>
           <MediaBlocks :blocks="view.current.question" :resolve="resolve" :reading="view.reading" />
           <MediaBlocks
             v-if="view.phase === 'reveal' && view.current.answer?.length"
@@ -203,11 +234,15 @@ const confirmingLeave = ref(false)
             :resolve="resolve"
           />
         </article>
+        <p v-if="!view.manualMode && canBuzz && !pressed" class="signal" :class="{ waiting: view.phase !== 'buzzing' }">
+          {{ view.phase === 'buzzing' ? 'Можно отвечать' : 'Ждите сигнала' }}
+        </p>
         <button
           v-if="!view.manualMode"
           class="buzzer"
-          :class="{ live: canBuzz && !pressed, mine: view.answeringTeamId === team?.id, sent: pressed }"
-          :disabled="!canBuzz || pressed"
+          :class="{ live: view.phase === 'buzzing' && canBuzz && !pressed && !cooling, mine: view.answeringTeamId === team?.id, sent: pressed, cooling }"
+          :style="{ '--cool': `${view.cooldownMs}ms` }"
+          :disabled="!canBuzz || pressed || cooling"
           @click="buzz"
         >
           {{
@@ -215,9 +250,9 @@ const confirmingLeave = ref(false)
               ? 'Отвечайте!'
               : pressed
                 ? 'Принято'
-                : canBuzz
-                  ? 'Жму!'
-                : 'Ждите'
+                : cooling
+                  ? early ? 'Рано!' : 'Заряжаю…'
+                  : canBuzz ? 'Жму!' : 'Ждите'
           }}
         </button>
       </template>
@@ -240,7 +275,12 @@ const confirmingLeave = ref(false)
         :resolve="resolve"
         :seconds="seconds"
       />
-    </main>
+    
+      <form v-if="state && (state.phase === 'lobby' || state.phase === 'ready')" class="card row" @submit.prevent="saveNick">
+        <input v-model="nickDraft" class="grow" maxlength="20" aria-label="Ваш никнейм" />
+        <button class="btn" :disabled="!nickDraft.trim() || nickDraft.trim() === user.nick">Сменить ник</button>
+      </form>
+</main>
 
     <footer v-if="isPlayingStage && scoreboard.length" class="player-scoreboard">
       <div class="scoreboard-header">Счёт команд</div>

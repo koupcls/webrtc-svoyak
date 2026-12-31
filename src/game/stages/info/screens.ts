@@ -1,5 +1,5 @@
 import type { Raw } from '../validate'
-import { flag, integer, text } from '../validate'
+import { flag, text } from '../validate'
 import type { StageContext } from '../contract'
 import { InfoStage, type InfoState } from './infoStage'
 
@@ -36,7 +36,6 @@ export class IntermissionStage extends InfoStage {
     super({ id, type: 'intermission', title: text(raw.title, 'intermission.title', 'Перерыв'), description: '' })
     this.options = {
       text: text(raw.text, 'intermission.text', ''),
-      topCount: integer(raw.topCount, 'intermission.topCount', 5),
       showAwards: flag(raw.showAwards, 'intermission.showAwards', true),
       showNextStage: flag(raw.showNextStage, 'intermission.showNextStage', true),
     }
@@ -47,7 +46,7 @@ export class IntermissionStage extends InfoStage {
       title: this.info.title,
       text: this.options.text,
       awards: this.options.showAwards ? ctx.lastAwards : null,
-      top: ctx.standings.slice(0, this.options.topCount),
+      top: ctx.standings,
       nextStage: this.options.showNextStage ? ctx.nextStage : null,
     }
   }

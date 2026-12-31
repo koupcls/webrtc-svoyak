@@ -13,10 +13,11 @@ import { downloadArchive, readGameFile } from '../composables/archive'
 import { blankConfig, draft } from '../composables/draft'
 import { attempt, notify } from '../composables/toast'
 import AssociationsEditor from '../editor/AssociationsEditor.vue'
+import DrawingEditor from '../editor/DrawingEditor.vue'
 import SvoyakEditor from '../editor/SvoyakEditor.vue'
 
 /** A new game type adds its content editor here; settings forms need nothing. */
-const editors: Record<string, Component> = { svoyak: SvoyakEditor, associations: AssociationsEditor }
+const editors: Record<string, Component> = { svoyak: SvoyakEditor, associations: AssociationsEditor, drawing: DrawingEditor }
 
 const registry = defaultRegistry()
 const router = useRouter()

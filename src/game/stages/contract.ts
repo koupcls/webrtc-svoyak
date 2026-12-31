@@ -1,5 +1,5 @@
 import type { Standing, Award } from '../domain/scoring'
-import type { Actor, AssetId, Audience, Distribution, Participant, Team, TeamId } from '../domain/types'
+import type { Actor, AssetId, Audience, Distribution, Participant, Team, ParticipantId, TeamId } from '../domain/types'
 import type { StageTag } from './tags'
 import type { Raw } from './validate'
 
@@ -44,6 +44,8 @@ export interface Stage<State = unknown> {
   tick(state: State, ctx: StageContext): State
   isFinished(state: State): boolean
   teamScores(state: State): Record<TeamId, number>
+  /** For games with personal points; replaces distribution of team points. */
+  playerScores?(state: State): Record<ParticipantId, number>
   view(state: State, audience: Audience, ctx: StageContext): unknown
   /** Every file of the stage (preloaded to the trusted screen). */
   assets(): AssetId[]
@@ -66,6 +68,8 @@ export interface StagePlugin {
   readonly name: string
   /** What the game supports by default; a stage may override it with its own `tags`. */
   readonly tags: StageTag[]
+  /** Everyone plays for themselves: team options are not offered. */
+  readonly individual?: boolean
   /** A minimal valid stage, used by the editor. */
   template(): Raw
   /** Own options of the game. Required: every new game has to describe its settings. */

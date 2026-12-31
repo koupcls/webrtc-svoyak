@@ -16,6 +16,14 @@ const props = defineProps<{
 
 const reveal = useWordReveal(() => props.words)
 
+/** "Слон: Аня и Вера" while that repeated word is highlighted. */
+const match = computed(() => {
+  const words = props.words.filter((w) => !w.rejected && w.cluster === reveal.spotlight.value)
+  if (!words.length) return null
+  const names = [...new Set(words.map((w) => props.teams.find((t) => t.id === w.teamId)?.name))]
+  return { word: words[0]!.text, names: names.join(', ') }
+})
+
 const noteOf = (w: ScoredWord) => (w.rejected ? 'не засчитано' : w.everyone && w.points === 0 ? 'дали все' : '')
 
 const columns = computed(() =>
@@ -49,6 +57,11 @@ const ranking = computed(() =>
 
 <template>
   <div class="reveal">
+    <div class="match-line">
+      <Transition name="swap" mode="out-in">
+        <p v-if="match" :key="match.word" class="match"><b>{{ match.word }}</b> совпало: {{ match.names }}</p>
+      </Transition>
+    </div>
     <template v-if="common && !ownTeamId">
       <WordList :rows="shared" :reveal="reveal" :base="base" grid />
       <section v-if="reveal.done.value" class="category-result">

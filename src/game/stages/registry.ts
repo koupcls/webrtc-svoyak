@@ -1,5 +1,6 @@
 import { ensure } from '../domain/types'
 import { associationsPlugin } from './associations/stage'
+import { drawingPlugin } from './drawing/stage'
 import type { SettingField, Stage, StagePlugin } from './contract'
 import { svoyakPlugin } from './svoyak/stage'
 import { STAGE_TAGS, type StageTag } from './tags'
@@ -34,7 +35,9 @@ export class StageRegistry {
   }
 
   settingsFor(type: string): SettingField[] {
-    const fields = [...COMMON_SETTINGS, ...(this.plugins.get(type)?.settings ?? [])]
+    const plugin = this.plugins.get(type)
+    const common = plugin?.individual ? COMMON_SETTINGS.filter((f) => f.key !== 'distribution' && f.key !== 'keepTeamsAfter') : COMMON_SETTINGS
+    const fields = [...common, ...(plugin?.settings ?? [])]
     const tags = this.plugins.get(type)?.tags ?? []
     return fields.map((field) => (field.kind === 'tags' ? { ...field, default: tags } : field))
   }
@@ -49,4 +52,4 @@ export class StageRegistry {
   }
 }
 
-export const defaultRegistry = () => new StageRegistry([svoyakPlugin, associationsPlugin])
+export const defaultRegistry = () => new StageRegistry([svoyakPlugin, associationsPlugin, drawingPlugin])

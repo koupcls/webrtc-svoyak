@@ -7,7 +7,7 @@ export interface Buzz {
 }
 
 export interface SvoyakState {
-  phase: 'board' | 'question' | 'buzzing' | 'answering' | 'reveal' | 'done'
+  phase: 'board' | 'picking' | 'question' | 'buzzing' | 'answering' | 'reveal' | 'done'
   currentId: string | null
   /** Player the admin allowed to pick the next question. */
   chooserId: ParticipantId | null
@@ -17,6 +17,10 @@ export interface SvoyakState {
   answeringPlayerId: ParticipantId | null
   /** When the buzzer opens by itself (automatic mode). */
   openAt: number | null
+  /** The chosen tile is being shown before the question opens. */
+  pickUntil: number | null
+  /** Players who pressed too early wait for the button to recharge. */
+  penalties: Record<ParticipantId, number>
   /** Question "reading" progress; it stands still while somebody answers. */
   readMs: number
   readingSince: number | null

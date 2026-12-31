@@ -1,3 +1,4 @@
+import { tidyText } from '../../domain/text'
 import { ensure, type Actor, type Audience, type TeamId } from '../../domain/types'
 import type { SettingField, Stage, StageContext, StageInfo, StagePlugin } from '../contract'
 import { flag, integer, list, object, oneOf, text, type Raw } from '../validate'
@@ -239,7 +240,7 @@ export class AssociationsStage implements Stage<AssociationsState> {
   }
 
   private clean(input: string, teamWords: Word[]): string {
-    const value = input.trim().slice(0, MAX_WORD_LENGTH)
+    const value = tidyText(input).slice(0, MAX_WORD_LENGTH)
     ensure(normalize(value), 'Пустое слово')
     ensure(!teamWords.some((w) => normalize(w.text) === normalize(value)), 'Такое слово уже есть')
     return value

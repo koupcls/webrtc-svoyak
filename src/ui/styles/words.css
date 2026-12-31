@@ -47,3 +47,8 @@
 .grid .word-line { flex-wrap: wrap; row-gap: 6px; }
 .grid .word-line .mini-avatars { order: 1; flex-basis: 100%; }
 .grid > .word { align-self: stretch; }
+
+.match-line { min-height: 44px; display: flex; justify-content: center; }
+.match { padding: 8px 20px; border-radius: 99px; background: var(--sun); color: var(--ink); font-weight: 800; }
+.match b { font-family: var(--display); font-weight: 400; margin-right: 6px; }
+.word.spot { position: relative; z-index: 1; animation: ready 550ms ease-in-out infinite alternate; }

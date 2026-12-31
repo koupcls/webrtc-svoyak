@@ -19,7 +19,9 @@ export function useGameSounds({ phase, seconds, view, stage }: Source) {
   watch(() => view()?.phase, (next, previous) => {
     if (!next || !previous) return
     if (next === 'question' || next === 'countdown') play('pop')
-    else if (next === 'writing') play('go')
+    else if (next === 'writing' || next === 'drawing' || next === 'buzzing' || next === 'guessing') play('go')
+    else if (next === 'picking') play('reveal')
+    else if (next === 'reveal' && view()?.artistId) play('correct')
     else if (next === 'answering') play('buzz')
     else if (next === 'review') play('reveal')
   })

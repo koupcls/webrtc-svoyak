@@ -275,8 +275,11 @@ export class GameSession {
     if (stage.info.type === 'finale') {
       this.state.phase = 'finished'
     } else if (stage.scoring) {
-      const { teams } = this.context()
-      this.state.proposedAwards = proposeAwards(teams, stage.teamScores(this.state.stageState), stage.scoring.distribution)
+      const { teams, participants } = this.context()
+      const own = stage.playerScores?.(this.state.stageState)
+      this.state.proposedAwards = own
+        ? participants.map((p) => ({ participantId: p.id, points: own[p.id] ?? 0 }))
+        : proposeAwards(teams, stage.teamScores(this.state.stageState), stage.scoring.distribution)
       this.state.phase = 'review'
     } else {
       this.enter(this.state.cursor + 1)

@@ -44,9 +44,10 @@ const participantNick = (id: string) =>
 
     <!-- 1. Игровая доска -->
     <Board
-      v-if="view.phase === 'board'"
+      v-if="view.phase === 'board' || view.phase === 'picking'"
       :board="view.board"
-      pickable
+      :picked="view.phase === 'picking' ? view.current.id : null"
+      :pickable="view.phase === 'board'"
       @pick="(questionId) => send({ type: 'select', questionId })"
     />
 
@@ -55,7 +56,7 @@ const participantNick = (id: string) =>
       <article class="card question-panel">
         <header class="question-header">
           <span class="price-badge">{{ view.current.price }} очков</span>
-          <span v-if="view.categoryName" class="muted">{{ view.categoryName }}</span>
+          <span class="muted">{{ view.current.category }}</span>
         </header>
 
         <div class="question-body">
