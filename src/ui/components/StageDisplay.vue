@@ -4,11 +4,17 @@ import type { GameView } from '@/game/protocol'
 import Board from './Board.vue'
 import CategoriesBoard from './CategoriesBoard.vue'
 import InfoScreen from './InfoScreen.vue'
+import ScoreBurst from './ScoreBurst.vue'
+import ChooserRoulette from './ChooserRoulette.vue'
+import { useDraw } from '../composables/draw'
 import MediaBlocks from './MediaBlocks.vue'
 import WaitStatus from './WaitStatus.vue'
 import Words from './Words.vue'
 
 const props = defineProps<{
+  /** Set on a phone: the player's own team. */
+  teamId?: string
+  
   game: GameView
   view: any
   resolve: (src: string) => string | undefined
@@ -16,20 +22,36 @@ const props = defineProps<{
 }>()
 
 const type = computed(() => props.game.stage?.type ?? '')
+const chooser = computed(() => props.game.participants.find((p) => p.id === props.view.chooserId)?.nick)
+/** Parts of one scene share a key, so they are not re-animated on every step. */
+const scene = computed(() => {
+  const { phase } = props.view
+  if (type.value === 'svoyak') return phase === 'board' ? 'board' : `${props.view.current?.id}`
+  if (type.value === 'associations') return `${props.view.roundId}:${phase}`
+  return phase
+})
+const draw = useDraw(() => props.game.stage?.id, () => props.view.draw)
 const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name ?? ''
 </script>
 
 <template>
+  <ScoreBurst v-if="type === 'svoyak'" :scores="view.scores" :teams="game.teams" />
   <Transition name="swap" mode="out-in">
-    <div :key="`${game.stage?.id}:${view.phase}:${view.current?.id ?? view.roundId}`" class="stage">
+    <div :key="`${game.stage?.id}:${scene}`" class="stage">
       <!-- Свояк -->
       <template v-if="type === 'svoyak'">
-        <Board v-if="view.phase === 'board'" :board="view.board" />
-        <article v-else-if="view.current" class="card question">
+        <template v-if="view.phase === 'board'">
+          <ChooserRoulette v-if="draw.rolling.value" :candidates="view.draw" :winner="view.chooserId" :participants="game.participants" @done="draw.finish" />
+          <template v-else>
+            <p v-if="chooser" class="chooser-banner">Выбирает {{ chooser }}</p>
+            <Board :board="view.board" />
+          </template>
+        </template>
+        <article v-else-if="view.current" class="card question" :class="view.phase">
           <p class="muted">Вопрос за {{ view.current.price }}</p>
-          <MediaBlocks :blocks="view.current.question" :resolve="resolve" />
+          <MediaBlocks :blocks="view.current.question" :resolve="resolve" :reading="view.reading" />
           <p v-if="view.answeringTeamId" class="turn">Отвечает {{ teamName(view.answeringTeamId) }}</p>
-          <div v-if="view.phase === 'reveal' && view.current.answer" class="answer">
+          <div v-if="view.phase === 'reveal' && view.current.answer?.length" class="answer">
             <h3>Ответ</h3>
             <MediaBlocks :blocks="view.current.answer" :resolve="resolve" />
           </div>
@@ -77,21 +99,20 @@ const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name
         />
 
         <!-- Шаги 4 и 5: Итоговая таблица слов + визуальное начисление очков -->
-        <section v-else-if="view.phase === 'reveal' || view.phase === 'scored'" class="assoc-results">
+        <section v-else-if="view.phase === 'reveal'" class="assoc-results">
           <header class="results-header">
             <span class="section-tag">
-              {{ view.phase === 'scored' ? 'Очки начислены' : 'Ответы команд' }}
+              Ответы команд
             </span>
             <h1>{{ view.prompt }}</h1>
           </header>
 
           <Words
             :teams="game.teams"
-            :participants="game.participants"
             :words="view.words ?? []"
-            :scores="view.scores"
-            :gains="view.lastRoundGains"
-            :show-gains="view.phase === 'scored'"
+            :base="view.basePoints"
+            :common="view.common"
+            :own-team-id="teamId"
           />
         </section>
       </template>
@@ -101,62 +122,3 @@ const teamName = (id: string) => props.game.teams.find((t) => t.id === id)?.name
     </div>
   </Transition>
 </template>
-
-<style scoped>
-.assoc-countdown,
-.assoc-results {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  align-items: center;
-}
-
-.results-header {
-  text-align: center;
-}
-
-.assoc-countdown h1,
-.results-header h1 {
-  margin: 0;
-  text-align: center;
-}
-
-.section-tag {
-  display: block;
-  text-align: center;
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.submitted-grid {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  gap: 10px;
-}
-
-.submitted-pill {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  padding: 8px 14px;
-  border-radius: 12px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  box-shadow: 0 3px 0 var(--line);
-}
-
-.submitted-name {
-  font-weight: 600;
-  color: var(--ink);
-}
-
-.submitted-count {
-  font: 600 0.92rem var(--display);
-  color: var(--blue);
-}
-</style>

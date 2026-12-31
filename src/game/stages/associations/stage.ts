@@ -1,8 +1,8 @@
 import { ensure, type Actor, type Audience, type TeamId } from '../../domain/types'
-import type { Stage, StageContext, StageInfo, StagePlugin } from '../contract'
+import type { SettingField, Stage, StageContext, StageInfo, StagePlugin } from '../contract'
 import { flag, integer, list, object, oneOf, text, type Raw } from '../validate'
 import { parseAssociationsCommand, type AssociationsCommand } from './command'
-import { keyOf, normalize, scoreWords, type Word } from './words'
+import { clusterKeys, normalize, scoreWords, tidyGroups, type Word } from './words'
 
 interface Round {
   prompt: string
@@ -11,17 +11,23 @@ interface Round {
 }
 
 export interface AssociationsState {
-  phase: 'board' | 'ready' | 'countdown' | 'writing' | 'review' | 'reveal' | 'scored' | 'done'
+  phase: 'board' | 'ready' | 'countdown' | 'writing' | 'review' | 'reveal' | 'done'
   roundIndex: number
   playedRounds: number[]
   deadline: number | null
   words: Word[]
   nextWordId: number
+  nextGroupId: number
   scores: Record<TeamId, number>
-  lastRoundGains: Record<TeamId, number>
 }
 
 const MAX_WORD_LENGTH = 60
+
+const SETTINGS: SettingField[] = [
+  { key: 'basePoints', label: 'Базовые очки за ответ', kind: 'number', default: 100, min: 0, max: 10000 },
+  { key: 'wordsCount', label: 'Слов в раунде (0 — как в файле)', kind: 'number', default: 0, min: 0, max: 20 },
+  { key: 'timeSec', label: 'Секунд на раунд (0 — как в файле)', kind: 'number', default: 0, min: 0, max: 600 },
+]
 const ROUND_COUNTDOWN_MS = 3000
 
 export class AssociationsStage implements Stage<AssociationsState> {
@@ -29,7 +35,7 @@ export class AssociationsStage implements Stage<AssociationsState> {
   readonly info: StageInfo
   readonly scoring
   private readonly rounds: Round[]
-  private readonly maxPoints: number
+  private readonly basePoints: number
 
   constructor(id: string, raw: Raw) {
     this.info = {
@@ -42,13 +48,16 @@ export class AssociationsStage implements Stage<AssociationsState> {
       distribution: oneOf(raw.distribution, ['full', 'split', 'none'], 'distribution', 'full'),
       keepTeamsAfter: flag(raw.keepTeamsAfter, 'keepTeamsAfter', false),
     }
-    this.maxPoints = integer(raw.maxPoints, 'maxPoints', 3)
+    this.basePoints = integer(raw.basePoints, 'basePoints', 100)
+    // 0 keeps the value written for each round in the file.
+    const wordsCount = integer(raw.wordsCount, 'wordsCount', 0)
+    const timeSec = integer(raw.timeSec, 'timeSec', 0)
     this.rounds = list(raw.rounds, 'rounds').map((item, i) => {
       const round = object(item, `rounds[${i}]`)
       return {
         prompt: text(round.prompt, `rounds[${i}].prompt`),
-        wordsCount: integer(round.wordsCount, `rounds[${i}].wordsCount`, 5),
-        timeSec: integer(round.timeSec, `rounds[${i}].timeSec`, 60),
+        wordsCount: wordsCount || integer(round.wordsCount, `rounds[${i}].wordsCount`, 5),
+        timeSec: timeSec || integer(round.timeSec, `rounds[${i}].timeSec`, 60),
       }
     })
   }
@@ -61,8 +70,8 @@ export class AssociationsStage implements Stage<AssociationsState> {
       deadline: null,
       words: [],
       nextWordId: 1,
+      nextGroupId: 1,
       scores: {},
-      lastRoundGains: {},
     }
   }
 
@@ -83,7 +92,6 @@ export class AssociationsStage implements Stage<AssociationsState> {
           roundIndex: command.roundId,
           deadline: ctx.now + ROUND_COUNTDOWN_MS,
           words: [],
-          lastRoundGains: {},
         }
       }
       case 'start': {
@@ -98,30 +106,10 @@ export class AssociationsStage implements Stage<AssociationsState> {
         return { ...state, phase: 'reveal' }
       case 'score': {
         ensure(state.phase === 'reveal' || state.phase === 'review', 'Сначала покажите ответы')
-        const { scores, gains } = this.computeRoundScores(state, ctx)
-        return {
-          ...state,
-          phase: 'scored',
-          deadline: null,
-          scores,
-          lastRoundGains: gains,
-        }
-      }
-      case 'next': {
-        ensure(state.phase === 'scored', 'Очки за тему ещё не начислены')
-        const nextPlayed = state.playedRounds.includes(state.roundIndex)
-          ? state.playedRounds
-          : [...state.playedRounds, state.roundIndex]
-        if (nextPlayed.length >= this.rounds.length) {
-          return { ...state, phase: 'done', playedRounds: nextPlayed, words: [], lastRoundGains: {} }
-        }
-        return {
-          ...state,
-          phase: 'board',
-          playedRounds: nextPlayed,
-          words: [],
-          lastRoundGains: {},
-        }
+        const { scores } = this.computeRoundScores(state, ctx)
+        const playedRounds = [...new Set([...state.playedRounds, state.roundIndex])]
+        const phase = playedRounds.length >= this.rounds.length ? 'done' : 'board'
+        return { ...state, phase, playedRounds, scores, words: [], deadline: null }
       }
       case 'finish':
         return { ...state, phase: 'done', deadline: null }
@@ -138,19 +126,24 @@ export class AssociationsStage implements Stage<AssociationsState> {
           customPoints: command.points,
         }))
       case 'word.merge': {
-        const first = state.words.find((w) => w.id === command.wordIds[0])
-        ensure(first, 'Слово не найдено')
-        const group = keyOf(first)
-        const keys = new Set(state.words.filter((w) => command.wordIds.includes(w.id)).map(keyOf))
+        const keyOf = clusterKeys(state.words)
+        const picked = state.words.filter((w) => command.wordIds.includes(w.id))
+        ensure(picked.length > 1, 'Выберите хотя бы два слова')
+        // Whole clusters join, so identical texts and older groups come along.
+        const keys = new Set(picked.map(keyOf))
         const ids = state.words.filter((w) => keys.has(keyOf(w))).map((w) => w.id)
-        return this.moderate(state, ids, (w) => ({ ...w, group, customPoints: undefined }))
+        const next = state.nextGroupId ?? 1
+        const group = picked.find((w) => w.group)?.group ?? `g${next}`
+        const merged = this.moderate(state, ids, (w) => ({ ...w, group, customPoints: undefined }))
+        return { ...merged, nextGroupId: next + 1 }
       }
-      case 'word.unmerge':
-        return this.moderate(state, [command.wordId], (w) => ({
-          ...w,
-          group: `own:${w.id}`,
-          customPoints: undefined,
-        }))
+      case 'word.unmerge': {
+        const target = state.words.find((w) => w.id === command.wordId)
+        ensure(target?.group, 'Слово не в группе')
+        const ids = state.words.filter((w) => w.group === target.group && normalize(w.text) === normalize(target.text)).map((w) => w.id)
+        const freed = this.moderate(state, ids, (w) => ({ ...w, group: null, customPoints: undefined }))
+        return { ...freed, words: tidyGroups(freed.words) }
+      }
     }
   }
 
@@ -180,9 +173,9 @@ export class AssociationsStage implements Stage<AssociationsState> {
   view(state: AssociationsState, audience: Audience, ctx: StageContext) {
     const round = this.round(state)
     const open = state.phase !== 'ready' && state.phase !== 'board'
-    const revealed = state.phase === 'reveal' || state.phase === 'scored' || state.phase === 'done'
+    const revealed = state.phase === 'reveal' || state.phase === 'done'
     const visible =
-      audience.kind === 'admin' || revealed ? scoreWords(state.words, this.maxPoints)
+      audience.kind === 'admin' || revealed ? scoreWords(state.words, this.basePoints)
       : audience.kind === 'team' ? state.words.filter((w) => w.teamId === audience.teamId)
       : []
 
@@ -204,8 +197,10 @@ export class AssociationsStage implements Stage<AssociationsState> {
       remainingMs: state.deadline === null ? null : Math.max(0, state.deadline - ctx.now),
       submitted: Object.fromEntries(ctx.teams.map((t) => [t.id, state.words.filter((w) => w.teamId === t.id).length])),
       words: visible,
+      basePoints: this.basePoints,
+      // Too many words for one column per player: show one shared list instead.
+      common: ctx.participants.length > 8 && ctx.participants.length * round.wordsCount > 50,
       scores: state.scores,
-      lastRoundGains: state.lastRoundGains,
     }
   }
 
@@ -236,10 +231,11 @@ export class AssociationsStage implements Stage<AssociationsState> {
 
     const target = s.words.find((w) => w.id === c.wordId)
     ensure(target && (isAdmin || target.teamId === actor.teamId), 'Слово не найдено')
-    if (c.type === 'word.remove') return { ...s, words: s.words.filter((w) => w !== target) }
+    if (c.type === 'word.remove') return { ...s, words: tidyGroups(s.words.filter((w) => w !== target)) }
     const others = s.words.filter((w) => w.teamId === target.teamId && w !== target)
     const value = this.clean(c.text, others)
-    return this.moderate(s, [target.id], (w) => ({ ...w, text: value, group: null, customPoints: undefined }))
+    const edited = this.moderate(s, [target.id], (w) => ({ ...w, text: value, group: null, customPoints: undefined }))
+    return { ...edited, words: tidyGroups(edited.words) }
   }
 
   private clean(input: string, teamWords: Word[]): string {
@@ -250,25 +246,26 @@ export class AssociationsStage implements Stage<AssociationsState> {
   }
 
   private moderate(s: AssociationsState, ids: string[], change: (w: Word) => Word): AssociationsState {
-    ensure(s.phase !== 'scored' && s.phase !== 'done', 'Раунд уже подсчитан')
+    ensure(s.phase !== 'done', 'Раунд уже подсчитан')
     return { ...s, words: s.words.map((w) => (ids.includes(w.id) ? change(w) : w)) }
   }
 
   private computeRoundScores(s: AssociationsState, ctx: StageContext) {
     const scores = { ...s.scores }
-    const gains: Record<TeamId, number> = {}
-    for (const t of ctx.teams) gains[t.id] = 0
 
-    for (const word of scoreWords(s.words, this.maxPoints)) {
+    for (const word of scoreWords(s.words, this.basePoints)) {
 if (!word.rejected) {
 scores[word.teamId] = (scores[word.teamId] ?? 0) + word.points
-gains[word.teamId] = (gains[word.teamId] ?? 0) + word.points
 }
 }
-return { scores, gains }
+return { scores }
 }
 }
 export const associationsPlugin: StagePlugin = {
 type: 'associations',
+name: 'Ассоциации',
+tags: ['small', 'large', 'offline'],
+template: () => ({ type: 'associations', title: 'Ассоциации', rounds: [{ prompt: 'Новая тема', wordsCount: 5, timeSec: 60 }] }),
+settings: SETTINGS,
 create: (id, raw) => new AssociationsStage(id, raw),
 }

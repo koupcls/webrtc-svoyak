@@ -1,15 +1,25 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
 import { useAppStore } from '@/stores/app'
 import { useClientStore } from '@/stores/client'
 import { useUserStore } from '@/stores/user'
+import { LogOut, Pencil } from '@lucide/vue'
+import Avatar from '../components/Avatar.vue'
+import Board from '../components/Board.vue'
+import SoundToggle from '../components/SoundToggle.vue'
 import AssociationsWriter from '../components/AssociationsWriter.vue'
 import AvatarEditor from '../components/AvatarEditor.vue'
+import ChooserRoulette from '../components/ChooserRoulette.vue'
+import { LOBBY_GAME } from '@/game/lobby/rocket'
+import LobbyPad from '../components/LobbyPad.vue'
+import { useDraw } from '../composables/draw'
 import MediaBlocks from '../components/MediaBlocks.vue'
 import StageDisplay from '../components/StageDisplay.vue'
 import WaitStatus from '../components/WaitStatus.vue'
 import { useSecondsLeft } from '../composables/deadline'
 import { urlOf } from '../composables/files'
+import { useGameSounds } from '../composables/gameSounds'
+import { play } from '../composables/sound'
 import { attempt } from '../composables/toast'
 
 const app = useAppStore()
@@ -41,28 +51,15 @@ const scoreboard = computed(() => {
 
   const teams = state.value?.teams ?? []
   const stageScores: Record<string, number> = view.value?.scores ?? {}
-  const gains: Record<string, number> =
-    view.value?.phase === 'scored' ? (view.value?.lastRoundGains ?? {}) : {}
 
   return teams
     .map((t) => ({
       id: t.id,
       name: t.name,
       score: stageScores[t.id] ?? 0,
-      gain: gains[t.id] ?? 0,
       isMine: t.id === team.value?.id,
     }))
     .sort((a, b) => b.score - a.score)
-})
-
-const myScore = computed(() => {
-  if (!team.value) return 0
-  return view.value?.scores?.[team.value.id] ?? 0
-})
-
-const myGain = computed(() => {
-  if (!team.value || view.value?.phase !== 'scored') return 0
-  return view.value?.lastRoundGains?.[team.value.id] ?? 0
 })
 
 const stageTitle = computed(() => state.value?.stage?.title || 'Игровой стол')
@@ -73,6 +70,36 @@ const canBuzz = computed(
     !view.value.lockedTeamIds.includes(team.value?.id)
 )
 
+const canPick = computed(() => view.value?.phase === 'board' && view.value.chooserId === app.userId)
+const buzzKey = computed(() => `${state.value?.stage?.id}:${view.value?.current?.id}:${view.value?.buzzerRound}`)
+const buzzed = ref('')
+const pressed = computed(() => view.value?.phase === 'buzzing' && buzzed.value === buzzKey.value)
+const screens = computed(() => Object.keys(state.value?.loading ?? {}))
+const draw = useDraw(() => state.value?.stage?.id, () => view.value?.draw)
+watch(() => state.value?.phase, (phase) => phase === 'lobby' && draw.reset())
+
+async function buzz() {
+  buzzed.value = buzzKey.value
+  navigator.vibrate?.(60)
+  play('buzz')
+  if (!(await attempt(() => store.client!.buzz()))) buzzed.value = ''
+}
+async function add(text: string) {
+  if (await attempt(() => store.client!.addWord(text))) play('pop')
+}
+
+watch(() => canPick.value && !draw.rolling.value, (value) => {
+  if (!value) return
+  play('go')
+  navigator.vibrate?.([80, 60, 80])
+})
+useGameSounds({
+  phase: () => state.value?.phase,
+  stage: () => state.value?.stage?.id,
+  seconds: () => seconds.value,
+  view: () => view.value,
+})
+
 const drawing = ref(false)
 const confirmingLeave = ref(false)
 </script>
@@ -80,34 +107,36 @@ const confirmingLeave = ref(false)
 <template>
   <div class="player-shell">
     <header class="player-topbar">
+      <Avatar :id="app.userId" :letter="user.nick" size="small" />
       <div class="topbar-info">
         <span class="stage-label">{{ stageTitle }}</span>
         <div v-if="team" class="my-team-line">
           <span class="team-name">{{ team.name }}</span>
-          <span v-if="isPlayingStage" class="my-score-pill">{{ myScore }}</span>
-          <span v-if="myGain > 0" class="my-gain-pill">+{{ myGain }}</span>
         </div>
       </div>
 
       <div class="topbar-actions">
+        <SoundToggle />
         <button
           v-if="canEditAvatar"
           type="button"
-          class="btn small"
+          class="btn icon"
+          title="Изменить аватар"
+          aria-label="Изменить аватар"
           @click="drawing = true"
         >
-          Аватар
+          <Pencil :size="16" />
         </button>
 
         <button
           v-if="!confirmingLeave"
           type="button"
-          class="btn small quiet icon-exit"
+          class="btn icon"
           title="Выйти из комнаты"
           aria-label="Выйти из комнаты"
           @click="confirmingLeave = true"
         >
-          ✕
+          <LogOut :size="16" />
         </button>
         <div v-else class="leave-confirm">
           <button
@@ -135,10 +164,11 @@ const confirmingLeave = ref(false)
         subtitle="Ждём данные от ведущего…"
       />
 
+      <LobbyPad v-else-if="(state.phase === 'lobby' || state.phase === 'ready') && LOBBY_GAME && screens.length" :screens="screens" />
+
       <WaitStatus
         v-else-if="state.phase === 'lobby' || state.phase === 'ready'"
-        :badge="team ? `Команда: ${team.name}` : 'Вы в игре'"
-        title="Готовы к раунду"
+        title="Вы в игре"
         subtitle="Ведущий настраивает этап. Скоро начнём!"
       />
 
@@ -152,16 +182,22 @@ const confirmingLeave = ref(false)
 
       <WaitStatus
         v-else-if="state.phase === 'review'"
-        :badge="team ? team.name : undefined"
         title="Подводим итоги"
         subtitle="Считаем баллы и обновляем таблицу лидеров…"
       />
 
+      <ChooserRoulette v-else-if="view && draw.rolling.value" :candidates="view.draw" :winner="view.chooserId" :participants="state.participants" @done="draw.finish" />
+
+      <template v-else-if="view && canPick">
+        <p class="chooser-banner">Ваш ход: выберите вопрос</p>
+        <Board :board="view.board" pickable @pick="(id) => attempt(() => store.client!.pick(id))" />
+      </template>
+
       <template v-else-if="view && type === 'svoyak' && view.phase !== 'board'">
         <article v-if="view.current" class="card question">
-          <MediaBlocks :blocks="view.current.question" :resolve="resolve" />
+          <MediaBlocks :blocks="view.current.question" :resolve="resolve" :reading="view.reading" />
           <MediaBlocks
-            v-if="view.phase === 'reveal' && view.current.answer"
+            v-if="view.phase === 'reveal' && view.current.answer?.length"
             class="answer"
             :blocks="view.current.answer"
             :resolve="resolve"
@@ -170,14 +206,17 @@ const confirmingLeave = ref(false)
         <button
           v-if="!view.manualMode"
           class="buzzer"
-          :disabled="!canBuzz"
-          @click="attempt(() => store.client!.buzz())"
+          :class="{ live: canBuzz && !pressed, mine: view.answeringTeamId === team?.id, sent: pressed }"
+          :disabled="!canBuzz || pressed"
+          @click="buzz"
         >
           {{
             view.answeringTeamId === team?.id
               ? 'Отвечайте!'
-              : canBuzz
-                ? 'Жму!'
+              : pressed
+                ? 'Принято'
+                : canBuzz
+                  ? 'Жму!'
                 : 'Ждите'
           }}
         </button>
@@ -189,12 +228,12 @@ const confirmingLeave = ref(false)
         :seconds="seconds"
         :words="view.words ?? []"
         :words-count="view.wordsCount"
-        @add="(text) => attempt(() => store.client!.addWord(text))"
+        @add="add"
         @edit="(id, text) => attempt(() => store.client!.editWord(id, text))"
         @remove="(id) => attempt(() => store.client!.removeWord(id))"
       />
 
-      <StageDisplay
+      <StageDisplay :team-id="team?.id"
         v-else-if="view"
         :game="state"
         :view="view"
@@ -214,7 +253,6 @@ const confirmingLeave = ref(false)
         >
           <span class="score-rank">{{ idx + 1 }}</span>
           <span class="score-name">{{ item.name }}</span>
-          <span v-if="item.gain > 0" class="pill-gain">+{{ item.gain }}</span>
           <strong class="score-val">{{ item.score }}</strong>
         </div>
       </div>
@@ -235,172 +273,3 @@ const confirmingLeave = ref(false)
     </Transition>
   </div>
 </template>
-
-<style scoped>
-.player-shell {
-  min-height: 100dvh;
-  display: flex;
-  flex-direction: column;
-  max-width: 820px;
-  margin: 0 auto;
-  padding: 12px 14px calc(14px + env(safe-area-inset-bottom));
-  gap: 14px;
-}
-
-.player-topbar {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 10px 14px;
-  box-shadow: 0 3px 0 var(--line);
-}
-
-.topbar-info {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.stage-label {
-  font: 600 1.05rem/1.2 var(--display);
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.my-team-line {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  font-size: 0.9rem;
-  color: var(--muted);
-}
-
-.team-name {
-  font-weight: 600;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.my-score-pill {
-  padding: 1px 8px;
-  border-radius: 999px;
-  background: var(--blue);
-  color: #fff;
-  font: 600 0.85rem var(--display);
-}
-
-.my-gain-pill {
-  padding: 1px 7px;
-  border-radius: 999px;
-  background: var(--green);
-  color: #fff;
-  font: 600 0.8rem var(--display);
-}
-
-.topbar-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-
-.icon-exit {
-  padding: 6px 10px;
-  font-weight: 700;
-}
-
-.leave-confirm {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-}
-
-.player-main {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 14px;
-  min-height: 0;
-}
-
-.player-scoreboard {
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: var(--radius);
-  padding: 10px 12px;
-  box-shadow: 0 3px 0 var(--line);
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.scoreboard-header {
-  font-size: 0.75rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-}
-
-.scoreboard-list {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 8px;
-}
-
-.score-pill {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  padding: 8px 10px;
-  border-radius: 10px;
-  background: var(--key);
-  border: 1px solid var(--key-edge);
-  box-shadow: 0 2px 0 var(--key-edge);
-  min-width: 0;
-}
-
-.score-pill.mine {
-  background: #eaf2f8;
-  border-color: var(--blue);
-  box-shadow: 0 2px 0 var(--blue-edge);
-}
-
-.score-rank {
-  font: 600 0.8rem var(--display);
-  color: var(--muted);
-  flex: none;
-}
-
-.score-name {
-  flex: 1;
-  min-width: 0;
-  font-weight: 600;
-  font-size: 0.9rem;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.pill-gain {
-  font: 600 0.78rem var(--display);
-  color: var(--green-edge);
-  flex: none;
-}
-
-.score-val {
-  font: 600 0.95rem var(--display);
-  color: var(--ink);
-  flex: none;
-}
-</style>

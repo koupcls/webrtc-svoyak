@@ -1,0 +1,24 @@
+.home { max-width: 460px; margin: 0 auto; padding: 28px 16px 40px; display: flex; flex-direction: column; gap: 22px; }
+.title { color: var(--sun); text-shadow: 0 5px 0 rgb(14 11 32 / 55%); animation: stamp 600ms var(--spring); }
+.profile { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.profile .field { width: 100%; }
+.face { width: 150px; height: 150px; padding: 0; border-radius: 34px; overflow: hidden; --lip: var(--ink); text-align: center; rotate: -3deg; }
+.face:hover { rotate: 2deg; }
+.face img { display: block; width: 100%; height: 100%; image-rendering: auto; }
+.code-grid { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 7px; }
+.code-grid input.code-cell { width: 100%; min-height: 56px; padding: 0; text-align: center; font: 400 1.4rem var(--display); }
+.code-grid input.filled { border-color: var(--sun-edge); background: var(--butter-wash); }
+
+.avatar { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.avatar-box { width: 84px; height: 84px; display: grid; place-items: center; overflow: hidden; border: 3px solid var(--ink); border-radius: 28%; background: #fff; color: var(--ink); box-shadow: 0 4px 0 rgb(14 11 32 / 40%); }
+.avatar-box img { width: 100%; height: 100%; }
+.avatar-glyph { font: 400 1.6rem var(--display); }
+.avatar.small .avatar-box { width: 36px; height: 36px; border-width: 2px; box-shadow: none; }
+.avatar.small .avatar-glyph { font-size: 0.9rem; }
+.avatar.large .avatar-box { width: 128px; height: 128px; }
+.avatar.dim { opacity: 0.4; }
+.avatar figcaption { max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 800; }
+.mini-avatars, .tile-avatars { display: flex; flex: none; }
+.mini-avatars > * + *, .tile-avatars > * + * { margin-left: -10px; }
+.drawing { width: 100%; aspect-ratio: 1; border: 3px solid var(--ink); border-radius: 16px; touch-action: none; cursor: crosshair; }
+.drawing.erasing { cursor: cell; }

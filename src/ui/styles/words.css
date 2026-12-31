@@ -1,0 +1,49 @@
+.reveal { display: flex; flex-direction: column; gap: 18px; width: 100%; }
+.reveal-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 14px; align-items: start; }
+.team-column { display: flex; flex-direction: column; gap: 10px; padding: 12px; animation: rise 450ms var(--spring) backwards; animation-delay: calc(var(--i) * 100ms); }
+.team-column header { display: flex; align-items: center; gap: 8px; }
+.team-column h3 { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.total { font: 400 1.1rem var(--display); animation: stamp 450ms var(--spring); }
+
+.word-list { position: relative; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.word-list.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); gap: 8px; align-items: end; }
+.word {
+  margin-top: 8px;
+  padding: 9px 12px;
+  border: 3px solid var(--line);
+  border-radius: 14px;
+  background: #fff;
+  color: var(--ink);
+  font-weight: 800;
+  transition: background 300ms, border-color 300ms, border-radius 500ms, margin 600ms var(--spring), padding 500ms;
+}
+.word-list:not(.grid) > .word:first-child, .grid > .word { margin-top: 0; }
+.word-line { display: flex; align-items: center; gap: 8px; }
+.word-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.word-icon { flex: none; animation: stamp 400ms var(--spring); }
+.word-points { font: 400 1rem var(--display); font-variant-numeric: tabular-nums; }
+.word-note { flex: none; padding: 1px 8px; border-radius: 99px; background: var(--paper-deep); font-size: 0.75rem; }
+.word-caption { display: block; margin-bottom: 4px; font-size: 0.75rem; font-weight: 800; color: var(--ink-soft); animation: stamp 500ms var(--spring); }
+
+.word.zero { background: var(--brick-wash); border-color: #dc9a93; animation: shake 500ms; }
+.word.zero .word-text { text-decoration: line-through; text-decoration-color: var(--brick); text-decoration-thickness: 2px; }
+.word.zero .word-icon, .word.zero .word-points { color: var(--brick-edge); }
+.word.zero .word-note { background: var(--brick); color: #fff; }
+.word.synonym { border-color: var(--gc); background: color-mix(in srgb, var(--gc) 16%, #fff); animation: pulse-once 600ms var(--spring); }
+.word.synonym .word-icon { color: var(--gc); }
+.word.repeat { border-color: var(--sun); background: var(--butter-wash); animation: pulse-once 600ms var(--spring); }
+.word.unique { border-color: var(--leaf); background: var(--leaf-wash); animation: pulse-once 600ms var(--spring); }
+.word.unique .word-icon, .word.unique .word-points { color: var(--leaf-edge); }
+
+/* Neighbouring synonyms melt into one outline. */
+.word-list:not(.grid) > .word.above { margin-top: -3px; border-top-color: transparent; border-top-left-radius: 0; border-top-right-radius: 0; padding-top: 3px; }
+.word.below { border-bottom-color: transparent; border-bottom-left-radius: 0; border-bottom-right-radius: 0; padding-bottom: 6px; }
+
+.sink-move { transition: transform 800ms var(--spring), background 300ms, border-color 300ms, margin 600ms var(--spring); }
+.category-result { display: flex; flex-direction: column; gap: 12px; text-align: center; animation: rise 600ms var(--spring); }
+.category-result .standings li { color: var(--ink); text-align: left; }
+
+/* Shared list: who answered goes on its own line, so the word keeps its width. */
+.grid .word-line { flex-wrap: wrap; row-gap: 6px; }
+.grid .word-line .mini-avatars { order: 1; flex-basis: 100%; }
+.grid > .word { align-self: stretch; }

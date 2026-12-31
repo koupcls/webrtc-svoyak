@@ -14,6 +14,8 @@ export function parseSvoyakCommand(raw: unknown): SvoyakCommand {
       return { type: c.type, questionId: text(c.questionId, 'questionId') }
     case 'buzz':
       return { type: c.type, questionId: text(c.questionId, 'questionId'), reactionMs: number(c.reactionMs, 'reactionMs') }
+    case 'setChooser':
+      return { type: c.type, participantId: c.participantId == null ? null : text(c.participantId, 'participantId') }
     case 'assign':
       return { type: c.type, teamId: text(c.teamId, 'teamId') }
     case 'judge':

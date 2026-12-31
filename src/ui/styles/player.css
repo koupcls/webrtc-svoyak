@@ -1,0 +1,44 @@
+.player-shell { min-height: 100dvh; display: flex; flex-direction: column; gap: 14px; max-width: 760px; margin: 0 auto; padding: 12px 12px calc(14px + env(safe-area-inset-bottom)); }
+.player-topbar { display: flex; align-items: center; gap: 10px; background: var(--paper); border-radius: var(--radius); padding: 10px 12px; box-shadow: 0 4px 0 rgb(14 11 32 / 45%); }
+.topbar-info { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.stage-label, .team-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.stage-label { font: 400 0.95rem var(--display); }
+.my-team-line { display: flex; align-items: center; gap: 8px; font-size: 0.9rem; color: var(--ink-soft); }
+.my-score-pill, .my-gain-pill { padding: 0 9px; border-radius: 99px; font-weight: 800; background: var(--paper-deep); color: var(--ink); animation: stamp 400ms var(--spring); }
+.my-gain-pill { background: var(--leaf); color: #fff; }
+.topbar-actions, .leave-confirm { display: flex; align-items: center; gap: 6px; }
+.topbar-actions .btn { margin: 0; }
+.player-main { flex: 1; display: flex; flex-direction: column; justify-content: center; gap: 16px; min-height: 0; }
+
+.player-scoreboard { background: var(--paper); border-radius: var(--radius); padding: 12px; display: flex; flex-direction: column; gap: 8px; }
+.scoreboard-header { font-weight: 800; color: var(--ink-soft); }
+.scoreboard-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); gap: 8px; }
+.score-pill { display: flex; align-items: center; gap: 8px; min-width: 0; padding: 7px 10px; border-radius: 12px; background: var(--paper-deep); }
+.score-pill.mine { background: var(--butter-wash); box-shadow: inset 0 0 0 2px var(--sun); }
+.score-rank { color: var(--ink-soft); font-weight: 800; }
+.score-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+.pill-gain { color: var(--leaf-edge); font-weight: 800; }
+
+.buzzer { --face: var(--brick); --lip: var(--brick-edge); align-self: center; width: min(70vw, 270px); aspect-ratio: 1; border-radius: 50%; border-width: 5px; color: #fff; font: 400 1.8rem var(--display); box-shadow: 0 14px 0 var(--lip), 0 0 0 14px var(--table-light), 0 26px 0 14px rgb(14 11 32 / 35%); margin-block: 24px 40px; }
+.buzzer:active:not(:disabled) { transform: translateY(11px); box-shadow: 0 3px 0 var(--lip), 0 0 0 14px var(--table-light); }
+.buzzer.live { outline: 4px solid var(--sun); outline-offset: 16px; animation: halo 900ms ease-in-out infinite alternate; }
+.buzzer:disabled { --face: #6d668f; --lip: #4b4570; cursor: default; }
+.buzzer.sent:disabled { --face: var(--sun); --lip: var(--sun-edge); color: var(--ink); }
+.buzzer.mine:disabled { --face: var(--leaf); --lip: var(--leaf-edge); color: #fff; animation: ready 600ms ease-in-out infinite alternate; }
+
+.writer-card { display: flex; flex-direction: column; gap: 14px; background: var(--paper); border-radius: var(--radius); padding: 18px; animation: rise 350ms var(--spring); }
+.writer-header { text-align: center; }
+.writer-header h1 { font-size: 1.5rem; }
+.writer-tag { color: var(--ink-soft); font-weight: 800; }
+.writer-card .btn { margin: 0; }
+.slots { display: flex; justify-content: center; gap: 6px; }
+.slots i { width: 22px; height: 10px; border-radius: 99px; background: var(--line); transition: background 250ms, transform 300ms var(--spring); }
+.slots i.filled { background: var(--leaf); transform: scaleY(1.3); }
+
+.wait-stage { display: grid; place-items: center; padding: 20px 0; }
+.wait-card { width: min(100%, 420px); display: flex; flex-direction: column; align-items: center; gap: 12px; text-align: center; background: var(--paper); border-radius: var(--radius); padding: 30px 20px; box-shadow: 0 6px 0 rgb(14 11 32 / 45%); }
+.wait-badge { padding: 3px 14px; border-radius: 99px; background: var(--butter-wash); font-weight: 800; }
+.dots-loader { display: flex; gap: 8px; height: 30px; align-items: flex-end; }
+.dot { width: 14px; height: 14px; border-radius: 4px; background: var(--brick); animation: hop 900ms ease-in-out infinite; }
+.dot:nth-child(2) { background: var(--sun); animation-delay: 120ms; }
+.dot:nth-child(3) { background: var(--leaf); animation-delay: 240ms; }

@@ -8,6 +8,7 @@ import Setup from '../admin/Setup.vue'
 import SvoyakControls from '../admin/SvoyakControls.vue'
 import Avatar from '../components/Avatar.vue'
 import InfoScreen from '../components/InfoScreen.vue'
+import NumberField from '../components/NumberField.vue'
 import SidePanel from '../components/SidePanel.vue'
 import { useDeadline, useSecondsLeft } from '../composables/deadline'
 import { attempt } from '../composables/toast'
@@ -45,10 +46,6 @@ function updateAwardValue(id: string, value: number) {
   attempt(() => hostStore.host().execute((s) => s.setAward(id, safe)))
 }
 
-function setAward(id: string, event: Event) {
-  updateAwardValue(id, Number((event.target as HTMLInputElement).value))
-}
-
 async function closeGame() {
   await hostStore.close()
   await app.leaveRoom()
@@ -57,8 +54,9 @@ async function closeGame() {
 
 <template>
   <div v-if="game" class="layout">
-    <SidePanel :title="app.roomCode ? `Комната #${app.roomCode}` : 'Управление'">
-      <div v-if="app.roomCode" class="room-code-card">
+    <SidePanel title="Игроки и команды">
+      <!-- During setup the code and link are already on the main page. -->
+      <div v-if="app.roomCode && game.phase !== 'lobby' && game.phase !== 'ready'" class="room-code-card">
         <div class="room-code-meta">
           <span class="room-code-label">Код комнаты</span>
           <strong class="room-code-digits">{{ formattedCode }}</strong>
@@ -104,8 +102,7 @@ async function closeGame() {
               <div class="award-player-meta">
                 <strong class="award-nick">{{ nick(a.participantId) }}</strong>
                 <span class="award-balance">
-                  Было: {{ currentTotal(a.participantId) }} →
-                  <b>{{ currentTotal(a.participantId) + a.points }}</b>
+                  Станет: <b>{{ currentTotal(a.participantId) + a.points }}</b>
                 </span>
               </div>
             </div>
@@ -120,16 +117,8 @@ async function closeGame() {
                 −100
               </button>
 
-              <input
-                class="award-input"
-                :class="{
-                  pos: a.points > 0,
-                  neg: a.points < 0,
-                }"
-                type="number"
-                :value="a.points"
-                @change="setAward(a.participantId, $event)"
-              />
+              <NumberField class="award-input" :class="{ pos: a.points > 0, neg: a.points < 0 }" label="Очки за этап"
+                :value="a.points" @commit="(points) => updateAwardValue(a.participantId, points)" />
 
               <button
                 type="button"
@@ -156,8 +145,12 @@ async function closeGame() {
       <AssociationsControls v-else-if="view && type === 'associations'" :game="game" :view="view" />
       <template v-else-if="view && type">
         <InfoScreen :type="type" :view="view" :game="game" />
+        <div v-if="type === 'finale'" class="stack">
+          <button class="btn primary big" @click="attempt(() => hostStore.host().newGame())">Вернуться к настройке игры</button>
+          <p class="muted">Игроки останутся в комнате, очки начнутся с нуля.</p>
+        </div>
         <button
-          v-if="game.phase === 'playing'"
+          v-else-if="game.phase === 'playing'"
           class="btn primary big"
           @click="attempt(() => hostStore.host().command({ type: 'continue' }))"
         >
@@ -168,161 +161,3 @@ async function closeGame() {
   </div>
   <p v-else class="lead">Открываем игру…</p>
 </template>
-
-<style scoped>
-.room-code-card {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  border-radius: 12px;
-  box-shadow: 0 3px 0 var(--line);
-}
-
-.room-code-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.room-code-label {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.05em;
-  color: var(--muted);
-}
-
-.room-code-digits {
-  font: 600 1.25rem/1.1 var(--display);
-  color: var(--blue);
-  letter-spacing: 0.04em;
-}
-
-/* Карточка начисления очков */
-.review-card {
-  width: min(100%, 540px);
-  margin: 0 auto;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-  box-shadow: 0 4px 0 var(--line);
-}
-
-.review-header {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-}
-
-.review-tag {
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.review-header h2 {
-  margin: 0;
-}
-
-.awards-list {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-
-.award-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 12px;
-  border-radius: 12px;
-  background: #f6f8fa;
-  border: 1px solid var(--line);
-}
-
-.award-player {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-width: 0;
-  flex: 1 1 180px;
-}
-
-.award-player-meta {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-  min-width: 0;
-}
-
-.award-nick {
-  font-size: 0.98rem;
-  color: var(--ink);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.award-balance {
-  font-size: 0.78rem;
-  color: var(--muted);
-}
-
-.award-balance b {
-  color: var(--ink);
-}
-
-.award-controls {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  flex: none;
-}
-
-.step-btn {
-  padding: 4px 8px;
-  min-height: 36px;
-  font-size: 0.8rem;
-  margin-bottom: 0;
-}
-
-.award-input {
-  width: 84px;
-  min-height: 38px;
-  padding: 4px 8px;
-  text-align: center;
-  font: 600 0.98rem var(--display);
-  background: var(--paper);
-  -moz-appearance: textfield;
-}
-
-.award-input::-webkit-outer-spin-button,
-.award-input::-webkit-inner-spin-button {
-  -webkit-appearance: none;
-  margin: 0;
-}
-
-.award-input.pos {
-  border-color: var(--green);
-  color: var(--green-edge);
-  background: #eff7f2;
-}
-
-.award-input.neg {
-  border-color: var(--red);
-  color: var(--red-edge);
-  background: #fbf0ef;
-}
-</style>

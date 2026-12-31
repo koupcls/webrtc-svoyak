@@ -61,9 +61,7 @@ function mergePicked() {
                   ? 'Идёт ввод слов'
                   : view.phase === 'review'
                     ? 'Проверка и оценка слов'
-                    : view.phase === 'reveal'
-                      ? 'Итоговая таблица слов'
-                      : 'Очки за тему начислены'
+                    : 'Итоговая таблица слов'
             }}
           </span>
           <h1>{{ view.prompt }}</h1>
@@ -114,17 +112,9 @@ function mergePicked() {
             class="btn good big"
             @click="send({ type: 'score' })"
           >
-            Начислить очки командам
+            {{ remainingCount > 1 ? 'Начислить очки' : 'Начислить и завершить этап' }}
           </button>
 
-          <button
-            v-else-if="view.phase === 'scored'"
-            type="button"
-            class="btn primary big"
-            @click="send({ type: 'next' })"
-          >
-            {{ remainingCount > 1 ? 'К выбору категории' : 'Завершить этап' }}
-          </button>
         </div>
       </header>
 
@@ -139,7 +129,7 @@ function mergePicked() {
               class="btn small primary"
               @click="mergePicked"
             >
-              Объединить синонимы
+              Объединить в синонимы
             </button>
             <button type="button" class="btn small" @click="picked = []">
               Сбросить
@@ -171,13 +161,11 @@ function mergePicked() {
 
       <!-- Шаги 4 и 5: Итоговая таблица слов и анимация начисления очков -->
       <Words
-        v-else-if="view.phase === 'reveal' || view.phase === 'scored'"
+        v-else-if="view.phase === 'reveal'"
         :teams="game.teams"
-        :participants="game.participants"
         :words="view.words ?? []"
-        :scores="view.scores"
-        :gains="view.lastRoundGains"
-        :show-gains="view.phase === 'scored'"
+        :base="view.basePoints"
+        :common="view.common"
       />
     </template>
 
@@ -209,121 +197,3 @@ function mergePicked() {
     </div>
   </div>
 </template>
-
-<style scoped>
-.assoc-host {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 16px;
-}
-
-.board-wrapper,
-.round-banner {
-  box-shadow: 0 4px 0 var(--line);
-}
-
-.section-tag {
-  display: block;
-  font-size: 0.72rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-  margin-bottom: 2px;
-}
-
-.round-banner {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 14px;
-}
-
-.round-topic {
-  min-width: 0;
-  flex: 1 1 260px;
-}
-
-.round-topic h1 {
-  margin: 0;
-  font-size: clamp(1.3rem, 2.5vw, 1.8rem);
-}
-
-.round-controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 12px;
-}
-
-.round-timer {
-  padding: 6px 14px;
-  border-radius: 12px;
-  background: var(--key);
-  border: 1px solid var(--key-edge);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  min-width: 84px;
-}
-
-.round-timer.urgent {
-  background: #fbedeb;
-  border-color: var(--red);
-  color: var(--red-edge);
-}
-
-.timer-label {
-  font-size: 0.68rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  opacity: 0.75;
-}
-
-.timer-digits {
-  font: 600 1.25rem/1.1 var(--display);
-}
-
-.merge-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: #eaf2f8;
-  border: 1px solid var(--blue);
-  box-shadow: 0 3px 0 var(--blue-edge);
-}
-
-.teams-moderation-grid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
-  gap: 14px;
-  align-items: start;
-}
-
-.finish-bar {
-  display: flex;
-  justify-content: center;
-  padding-top: 4px;
-}
-
-.confirm-finish-box {
-  width: 100%;
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 10px 14px;
-  border-radius: 12px;
-  background: var(--paper);
-  border: 1px solid var(--line);
-  font-size: 0.92rem;
-  font-weight: 600;
-}
-</style>

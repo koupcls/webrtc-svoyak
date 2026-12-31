@@ -14,6 +14,8 @@ function createChannels(room: RoleRoom) {
     command: room.makeAction<JsonValue, JsonValue>('cmd', { kind: 'request' }),
     team: room.makeAction<JsonValue>('private', ADMIN_ONLY),
     asset: room.makeAction('asset', ADMIN_ONLY),
+    // Device to device: the lobby game never touches the host.
+    play: room.makeAction<JsonValue>('play'),
   }
 }
 
@@ -43,8 +45,10 @@ export function createHostTransport(room: RoleRoom): HostTransport {
 }
 
 export function createClientTransport(room: RoleRoom, adminId: string): ClientTransport {
-  const { state, avatars, command, team, asset } = channelsOf(room)
+  const { state, avatars, command, team, asset, play } = channelsOf(room)
   return {
+    sendPlay: (message, targets) => void play.send(toJson(message), { target: targets }).catch(console.error),
+    onPlay: (handler) => play.onMessage((data, { userId }) => handler(data, userId)),
     onState: (handler) => state.onMessage((value) => handler(value as unknown as PublicState)),
     onAvatars: (handler) => avatars.onMessage((value) => handler(value as unknown as Record<string, string>)),
     onPrivate: (handler) => team.onMessage((data) => handler(data as unknown as TeamMessage)),

@@ -11,7 +11,7 @@ export type AssociationsCommand =
   | { type: 'word.unmerge'; wordId: string }
   | { type: 'word.setPoints'; wordId: string; points: number }
 
-  | { type: 'start' | 'stop' | 'reveal' | 'score' | 'next' | 'finish' }
+  | { type: 'start' | 'stop' | 'reveal' | 'score' | 'finish' }
 
 function round(value: unknown): number {
   ensure(typeof value === 'number', 'roundId: ожидается число')
@@ -46,7 +46,6 @@ export function parseAssociationsCommand(raw: unknown): AssociationsCommand {
     case 'stop':
     case 'reveal':
     case 'score':
-    case 'next':
     case 'finish':
       return { type: c.type }
     default:

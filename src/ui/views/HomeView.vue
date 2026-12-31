@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 import { useAppStore } from '@/stores/app'
 import { HOSTED_ROOM_KEY } from '@/stores/host'
 import { useUserStore } from '@/stores/user'
@@ -12,7 +13,9 @@ const user = useUserStore()
 const nick = ref(user.nick)
 const code = ref('')
 const drawing = ref(false)
-const invited = new URLSearchParams(location.search).get('room')
+const route = useRoute()
+const router = useRouter()
+const invited = computed(() => String(route.params.roomId ?? ''))
 const hosted = localStorage.getItem(HOSTED_ROOM_KEY)
 const ready = computed(() => Boolean(nick.value.trim() && user.avatar))
 
@@ -30,10 +33,6 @@ function join() {
   const value = code.value.trim()
   enter(() => (value.includes('~') ? app.joinById(value) : app.joinByCode(value)))
 }
-
-onMounted(() => {
-  if (invited && ready.value) enter(() => app.joinById(invited))
-})
 </script>
 
 <template>
@@ -52,7 +51,7 @@ onMounted(() => {
 
     <section class="card stack">
       <p v-if="!ready" class="muted">Нарисуйте аватар и впишите никнейм, чтобы играть.</p>
-      <button v-if="invited" class="btn primary big" :disabled="!ready || app.isLoading" @click="enter(() => app.joinById(invited!))">
+      <button v-if="invited" class="btn primary big" :disabled="!ready || app.isLoading" @click="enter(() => app.joinById(invited))">
         Войти в комнату по приглашению
       </button>
       <form class="stack" @submit.prevent="join">
@@ -67,6 +66,7 @@ onMounted(() => {
       <button v-if="hosted" class="btn quiet" :disabled="app.isLoading" @click="enter(() => app.restoreRoom(hosted!))">
         Вернуться в свою прошлую игру
       </button>
+      <button class="btn quiet" @click="router.push('/editor')">Редактор игр</button>
       <p v-if="app.isLoading" class="muted">Подключаемся…</p>
       <p v-if="app.error" class="error">{{ app.error }}</p>
     </section>

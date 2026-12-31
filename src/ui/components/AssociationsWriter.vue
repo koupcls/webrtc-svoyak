@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { Send, X } from '@lucide/vue'
 import { reactive, ref } from 'vue'
 
 defineProps<{
@@ -60,8 +61,8 @@ function submitNew() {
           @keydown.enter="($event.target as HTMLInputElement).blur()"
           @blur="commitEdit(w)"
         />
-        <button type="button" class="btn small" @click="emit('remove', w.id)">
-          Убрать
+        <button type="button" class="btn icon" title="Убрать слово" aria-label="Убрать слово" @click="emit('remove', w.id)">
+          <X :size="16" />
         </button>
       </li>
     </TransitionGroup>
@@ -75,44 +76,12 @@ function submitNew() {
         enterkeyhint="send"
       />
       <button type="submit" class="btn primary" :disabled="!newWord.trim()">
-        Добавить
+        <Send :size="18" />Добавить
       </button>
     </form>
 
-    <p class="muted counter-line">{{ words.length }} из {{ wordsCount }}</p>
+    <div class="slots" :aria-label="`${words.length} из ${wordsCount}`">
+      <i v-for="n in wordsCount" :key="n" :class="{ filled: n <= words.length }" />
+    </div>
   </section>
 </template>
-
-<style scoped>
-.writer-card {
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-}
-
-.writer-header {
-  text-align: center;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 4px;
-}
-
-.writer-header h1 {
-  margin: 0;
-}
-
-.writer-tag {
-  font-size: 0.74rem;
-  font-weight: 700;
-  text-transform: uppercase;
-  letter-spacing: 0.06em;
-  color: var(--muted);
-}
-
-.counter-line {
-  text-align: center;
-  margin: 0;
-}
-</style>

@@ -2,6 +2,8 @@ import type { AssetMessage, CommandEnvelope, PublicState, Reply, TeamMessage } f
 
 export interface ClientTransport {
   onState(handler: (state: PublicState) => void): () => void
+  sendPlay(message: unknown, targets: string[]): void
+  onPlay(handler: (message: unknown, from: string) => void): () => void
   onAvatars(handler: (avatars: Record<string, string>) => void): () => void
   onPrivate(handler: (message: TeamMessage) => void): () => void
   onAsset(handler: (asset: AssetMessage) => void): () => void
@@ -24,7 +26,7 @@ export class ClientController {
   /** Local moment when the current round timer or countdown ends. */
   deadline: number | null = null
   private teamMessage: TeamMessage | null = null
-  private buzzerSeen = { round: 0, at: 0 }
+  private buzzerSeen = { key: '', at: 0 }
   private disposers: (() => void)[] = []
   private retry: ReturnType<typeof setTimeout> | undefined
   private readonly transport: ClientTransport
@@ -69,9 +71,21 @@ export class ClientController {
     return fresh ? own : (shared ?? null)
   }
 
+  sendPlay(message: unknown, targets: string[]): void {
+    if (targets.length) this.transport.sendPlay(message, targets)
+  }
+
+  onPlay(handler: (message: unknown, from: string) => void): () => void {
+    return this.transport.onPlay(handler)
+  }
+
   buzz(): Promise<Reply> {
     const questionId = (this.stageView as TimedView | null)?.current?.id
     return this.send({ type: 'buzz', questionId, reactionMs: Date.now() - this.buzzerSeen.at })
+  }
+
+  pick(questionId: string): Promise<Reply> {
+    return this.send({ type: 'select', questionId })
   }
 
   addWord(text: string): Promise<Reply> {
@@ -111,9 +125,8 @@ export class ClientController {
     const view = state.stageView as TimedView | null
     const remaining = state.countdownMs ?? view?.remainingMs ?? null
     this.deadline = remaining === null ? null : Date.now() + remaining
-    if (view?.phase === 'buzzing' && view.buzzerRound !== this.buzzerSeen.round) {
-      this.buzzerSeen = { round: view.buzzerRound ?? 0, at: Date.now() }
-    }
+    const key = `${state.stage?.id}:${view?.current?.id}:${view?.buzzerRound}`
+    if (view?.phase === 'buzzing' && key !== this.buzzerSeen.key) this.buzzerSeen = { key, at: Date.now() }
     this.onChange()
   }
 }
